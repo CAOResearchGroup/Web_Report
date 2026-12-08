@@ -37,7 +37,6 @@
 
     welcomeView: $('welcomeView'),
     btnWelcomeNew: $('btnWelcomeNew'),
-    btnWelcomeLogin: $('btnWelcomeLogin'),
 
     readerView: $('readerView'),
     breadcrumbNav: $('breadcrumbNav'),
@@ -162,16 +161,14 @@
       els.btnLogout.classList.remove('hidden');
       els.btnNewRoot.classList.remove('hidden');
       els.btnWelcomeNew.classList.remove('hidden');
-      els.btnWelcomeLogin.classList.add('hidden');
       els.adminArticleActions.classList.remove('hidden');
     } else {
-      els.authBadge.textContent = 'Chế độ: Chỉ xem';
-      els.authBadge.className = 'auth-badge viewer';
+      els.authBadge.textContent = '';
+      els.authBadge.className = 'auth-badge hidden';
       els.btnOpenLogin.classList.remove('hidden');
       els.btnLogout.classList.add('hidden');
       els.btnNewRoot.classList.add('hidden');
       els.btnWelcomeNew.classList.add('hidden');
-      els.btnWelcomeLogin.classList.remove('hidden');
       els.adminArticleActions.classList.add('hidden');
     }
   }
@@ -947,7 +944,6 @@
     });
 
     els.btnOpenLogin.addEventListener('click', openLoginModal);
-    els.btnWelcomeLogin.addEventListener('click', openLoginModal);
     els.btnCloseLogin.addEventListener('click', closeLoginModal);
     els.btnCancelLogin.addEventListener('click', closeLoginModal);
     els.loginForm.addEventListener('submit', handleLoginSubmit);

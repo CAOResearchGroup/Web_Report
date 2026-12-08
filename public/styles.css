@@ -92,20 +92,6 @@ a:hover {
   text-decoration: none;
 }
 
-.brand-badge {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 36px;
-  height: 36px;
-  border-radius: 8px;
-  background: linear-gradient(135deg, #2563eb, #1e40af);
-  color: #fff;
-  font-weight: 800;
-  font-size: 12px;
-  letter-spacing: 0.5px;
-}
-
 .brand-text {
   display: flex;
   flex-direction: column;
@@ -161,12 +147,6 @@ a:hover {
   border-radius: 999px;
   font-weight: 600;
   white-space: nowrap;
-}
-
-.auth-badge.viewer {
-  background: var(--surface-soft);
-  border: 1px solid var(--border);
-  color: var(--text-muted);
 }
 
 .auth-badge.admin {
@@ -312,10 +292,8 @@ a:hover {
   font-weight: 700;
 }
 
-.sidebar-hint {
-  margin: 4px 0 10px;
-  font-size: 12px;
-  color: var(--text-subtle);
+#btnNewRoot {
+  margin-top: 10px;
 }
 
 .pill-count {
@@ -452,33 +430,7 @@ a:hover {
 
 .welcome-lead {
   max-width: 650px;
-  margin: 0 auto 24px;
-  color: var(--text-muted);
-}
-
-.welcome-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 14px;
-  text-align: left;
-  margin-bottom: 24px;
-}
-
-.welcome-feature {
-  background: var(--surface-soft);
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  padding: 14px;
-}
-
-.welcome-feature h3 {
-  margin: 0 0 6px;
-  font-size: 14px;
-}
-
-.welcome-feature p {
-  margin: 0;
-  font-size: 13px;
+  margin: 0 auto;
   color: var(--text-muted);
 }
 
@@ -487,6 +439,10 @@ a:hover {
   justify-content: center;
   gap: 10px;
   flex-wrap: wrap;
+}
+
+#btnWelcomeNew {
+  margin-top: 18px;
 }
 
 /* Reader View */
@@ -1322,7 +1278,6 @@ a:hover {
   }
 
   .form-grid-2,
-  .welcome-grid,
   .editor-split.layout-split {
     grid-template-columns: 1fr;
   }

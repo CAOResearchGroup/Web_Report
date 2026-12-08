@@ -16,7 +16,6 @@
           ☰
         </button>
         <a href="#/" id="brandLink" class="brand">
-          <span class="brand-badge">EXP</span>
           <span class="brand-text">
             <strong>Web Report</strong>
             <small>Kho Thực Nghiệm &amp; Báo Cáo</small>
@@ -37,7 +36,7 @@
       </div>
 
       <div class="topbar-right">
-        <span id="authBadge" class="auth-badge viewer">Chế độ: Chỉ xem</span>
+        <span id="authBadge" class="auth-badge admin hidden"></span>
         <button id="btnOpenLogin" class="btn btn-primary btn-sm" type="button">Đăng nhập Admin</button>
         <button id="btnLogout" class="btn btn-ghost btn-sm hidden" type="button">Đăng xuất</button>
       </div>
@@ -54,7 +53,6 @@
             <h2>Mục lục thực nghiệm</h2>
             <span id="nodeCountBadge" class="pill-count">0</span>
           </div>
-          <p class="sidebar-hint">Phân cấp tối đa 5 tầng subtag</p>
           <button id="btnNewRoot" class="btn btn-primary btn-block hidden" type="button">
             + Bài thực nghiệm mới
           </button>
@@ -72,26 +70,9 @@
             Nơi tổng hợp video thực nghiệm (Google Drive), mục đích thử nghiệm, bài báo tham khảo
             và báo cáo chi tiết hỗ trợ công thức toán học LaTeX.
           </p>
-          <div class="welcome-grid">
-            <div class="welcome-feature">
-              <h3>1. Mục lục 5 tầng subtag</h3>
-              <p>Phân chia bài thực nghiệm theo cây cha–con tối đa 5 tầng và tự động tạo mục lục tiêu đề bên trong từng bài.</p>
-            </div>
-            <div class="welcome-feature">
-              <h3>2. Video Drive &amp; Bài báo</h3>
-              <p>Nhúng trực tiếp nhiều video thực nghiệm từ Google Drive và đính kèm danh sách link bài báo khoa học.</p>
-            </div>
-            <div class="welcome-feature">
-              <h3>3. Markdown + LaTeX</h3>
-              <p>Hỗ trợ công thức toán học inline <code>$...$</code>, block <code>$$...$$</code>, ma trận, tích phân và bảng biểu.</p>
-            </div>
-          </div>
           <div id="welcomeActions" class="welcome-actions">
             <button id="btnWelcomeNew" class="btn btn-primary hidden" type="button">
               + Tạo bài thực nghiệm đầu tiên
-            </button>
-            <button id="btnWelcomeLogin" class="btn btn-outline" type="button">
-              Đăng nhập Admin để thêm / sửa bài
             </button>
           </div>
         </section>
@@ -175,7 +156,7 @@
               </div>
 
               <div class="form-group">
-                <label for="selectParent">Thuộc mục cha (tối đa 5 tầng)</label>
+                <label for="selectParent">Thuộc thư mục</label>
                 <select id="selectParent"></select>
               </div>
             </div>
@@ -201,19 +182,17 @@
             <div class="form-grid-2">
               <div class="links-panel">
                 <div class="links-panel-header">
-                  <h3>🎬 Video Google Drive</h3>
+                  <h3>Video Google Drive</h3>
                   <button id="btnAddVideoRow" class="btn btn-outline btn-xs" type="button">+ Thêm video</button>
                 </div>
-                <p class="field-hint">Dán link chia sẻ Google Drive (bật quyền "Anyone with the link" để nhúng xem trực tiếp).</p>
                 <div id="videoRowsContainer" class="link-rows"></div>
               </div>
 
               <div class="links-panel">
                 <div class="links-panel-header">
-                  <h3>📄 Link bài báo</h3>
+                  <h3>Link bài báo</h3>
                   <button id="btnAddPaperRow" class="btn btn-outline btn-xs" type="button">+ Thêm bài báo</button>
                 </div>
-                <p class="field-hint">Link arXiv, IEEE, DOI, Google Scholar hoặc PDF bài báo liên quan.</p>
                 <div id="paperRowsContainer" class="link-rows"></div>
               </div>
             </div>
@@ -270,7 +249,7 @@
                   <textarea
                     id="inputContent"
                     rows="18"
-                    placeholder="Viết báo cáo bằng Markdown và LaTeX...&#10;&#10;Ví dụ:&#10;## 1. Thiết lập thí nghiệm&#10;Phương trình động lực học:&#10;$$&#10;M(q)\\ddot{q} + C(q,\\dot{q})\\dot{q} + g(q) = \\tau&#10;$$"
+                    placeholder="Viết báo cáo bằng Markdown và LaTeX...&#10;&#10;Ví dụ:&#10;## 1. Thiết lập thí nghiệm&#10;Phương trình động lực học:&#10;$$&#10;M(q)\ddot{q} + C(q,\dot{q})\dot{q} + g(q) = \tau&#10;$$"
                   ></textarea>
                 </div>
                 <div class="editor-pane-preview">
