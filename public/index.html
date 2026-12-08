@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Web Report — Kho Lưu Trữ Thực Nghiệm</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" crossorigin="anonymous" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Header -->
+    <header class="topbar">
+      <div class="topbar-left">
+        <button id="btnToggleSidebar" class="icon-btn mobile-only" type="button" aria-label="Mở mục lục">
+          ☰
+        </button>
+        <a href="#/" id="brandLink" class="brand">
+          <span class="brand-badge">EXP</span>
+          <span class="brand-text">
+            <strong>Web Report</strong>
+            <small>Kho Thực Nghiệm &amp; Báo Cáo</small>
+          </span>
+        </a>
+      </div>
+
+      <div class="topbar-center">
+        <div class="search-wrap">
+          <input
+            id="searchInput"
+            type="search"
+            placeholder="Tìm bài thực nghiệm, mục đích..."
+            autocomplete="off"
+          />
+          <button id="btnClearSearch" class="search-clear hidden" type="button" title="Xóa tìm kiếm">✕</button>
+        </div>
+      </div>
+
+      <div class="topbar-right">
+        <span id="authBadge" class="auth-badge viewer">Chế độ: Chỉ xem</span>
+        <button id="btnOpenLogin" class="btn btn-primary btn-sm" type="button">Đăng nhập Admin</button>
+        <button id="btnLogout" class="btn btn-ghost btn-sm hidden" type="button">Đăng xuất</button>
+      </div>
+    </header>
+
+    <!-- Main 3-Column Workspace -->
+    <div class="workspace">
+      <div id="sidebarBackdrop" class="sidebar-backdrop hidden"></div>
+
+      <!-- Left Sidebar: 5-Level Experiment Tree -->
+      <aside id="leftSidebar" class="sidebar-left">
+        <div class="sidebar-header">
+          <div class="sidebar-title-row">
+            <h2>Mục lục thực nghiệm</h2>
+            <span id="nodeCountBadge" class="pill-count">0</span>
+          </div>
+          <p class="sidebar-hint">Phân cấp tối đa 5 tầng subtag</p>
+          <button id="btnNewRoot" class="btn btn-primary btn-block hidden" type="button">
+            + Bài thực nghiệm mới
+          </button>
+        </div>
+        <nav id="treeContainer" class="tree-container" aria-label="Mục lục bài thực nghiệm"></nav>
+      </aside>
+
+      <!-- Center Content Area -->
+      <main id="mainContent" class="main-content">
+        <!-- Welcome / Empty State -->
+        <section id="welcomeView" class="card welcome-card">
+          <div class="welcome-icon">🔬</div>
+          <h1>Kho Lưu Trữ Thực Nghiệm &amp; Báo Cáo</h1>
+          <p class="welcome-lead">
+            Nơi tổng hợp video thực nghiệm (Google Drive), mục đích thử nghiệm, bài báo tham khảo
+            và báo cáo chi tiết hỗ trợ công thức toán học LaTeX.
+          </p>
+          <div class="welcome-grid">
+            <div class="welcome-feature">
+              <h3>1. Mục lục 5 tầng subtag</h3>
+              <p>Phân chia bài thực nghiệm theo cây cha–con tối đa 5 tầng và tự động tạo mục lục tiêu đề bên trong từng bài.</p>
+            </div>
+            <div class="welcome-feature">
+              <h3>2. Video Drive &amp; Bài báo</h3>
+              <p>Nhúng trực tiếp nhiều video thực nghiệm từ Google Drive và đính kèm danh sách link bài báo khoa học.</p>
+            </div>
+            <div class="welcome-feature">
+              <h3>3. Markdown + LaTeX</h3>
+              <p>Hỗ trợ công thức toán học inline <code>$...$</code>, block <code>$$...$$</code>, ma trận, tích phân và bảng biểu.</p>
+            </div>
+          </div>
+          <div id="welcomeActions" class="welcome-actions">
+            <button id="btnWelcomeNew" class="btn btn-primary hidden" type="button">
+              + Tạo bài thực nghiệm đầu tiên
+            </button>
+            <button id="btnWelcomeLogin" class="btn btn-outline" type="button">
+              Đăng nhập Admin để thêm / sửa bài
+            </button>
+          </div>
+        </section>
+
+        <!-- Reader View -->
+        <article id="readerView" class="reader-view hidden">
+          <nav id="breadcrumbNav" class="breadcrumb" aria-label="Đường dẫn phân cấp"></nav>
+
+          <header class="article-header card">
+            <div class="article-meta-top">
+              <span id="articleDepthBadge" class="depth-badge">Tầng 1/5</span>
+              <span id="articleUpdated" class="updated-time"></span>
+            </div>
+            <div class="article-title-row">
+              <h1 id="articleTitle"></h1>
+              <div id="adminArticleActions" class="article-actions hidden">
+                <button id="btnEditNode" class="btn btn-outline btn-sm" type="button">✏️ Chỉnh sửa</button>
+                <button id="btnAddChildNode" class="btn btn-primary btn-sm" type="button">+ Thêm subtag con</button>
+                <button id="btnDeleteNode" class="btn btn-danger btn-sm" type="button">🗑️ Xóa</button>
+              </div>
+            </div>
+          </header>
+
+          <!-- Purpose Callout -->
+          <section id="purposeSection" class="callout-purpose hidden">
+            <div class="callout-label">🎯 Mục đích thử nghiệm</div>
+            <p id="articlePurpose"></p>
+          </section>
+
+          <!-- Google Drive Videos -->
+          <section id="videosSection" class="card section-block hidden">
+            <div class="section-heading">
+              <h2>🎬 Video thực nghiệm (Google Drive)</h2>
+              <span id="videosCount" class="pill-count">0</span>
+            </div>
+            <div id="videosGrid" class="videos-grid"></div>
+          </section>
+
+          <!-- Reference Papers -->
+          <section id="papersSection" class="card section-block hidden">
+            <div class="section-heading">
+              <h2>📄 Bài báo &amp; Tài liệu tham khảo</h2>
+              <span id="papersCount" class="pill-count">0</span>
+            </div>
+            <ul id="papersList" class="papers-list"></ul>
+          </section>
+
+          <!-- Rendered Markdown + LaTeX Article -->
+          <section class="card section-block">
+            <div class="section-heading">
+              <h2>📝 Báo cáo chi tiết</h2>
+            </div>
+            <div id="articleBody" class="markdown-body"></div>
+          </section>
+
+          <!-- Direct Subtags -->
+          <section id="childrenSection" class="card section-block hidden">
+            <div class="section-heading">
+              <h2>🗂️ Các đầu mục con (Subtag)</h2>
+              <span id="childrenCount" class="pill-count">0</span>
+            </div>
+            <div id="childrenGrid" class="children-grid"></div>
+          </section>
+        </article>
+
+        <!-- Editor View (Admin Only) -->
+        <section id="editorView" class="card editor-view hidden">
+          <div class="editor-header">
+            <h1 id="editorHeading">Tạo bài thực nghiệm mới</h1>
+            <div class="editor-top-actions">
+              <button id="btnCancelEdit" class="btn btn-ghost" type="button">Hủy</button>
+              <button id="btnSaveNode" class="btn btn-primary" type="button">💾 Lưu bài viết</button>
+            </div>
+          </div>
+
+          <form id="nodeForm" class="editor-form" onsubmit="return false;">
+            <div class="form-grid-2">
+              <div class="form-group">
+                <label for="inputTitle">Tiêu đề đầu mục / bài thực nghiệm <span class="req">*</span></label>
+                <input id="inputTitle" type="text" required placeholder="VD: Thử nghiệm PID điều khiển cánh tay 3 bậc" />
+              </div>
+
+              <div class="form-group">
+                <label for="selectParent">Thuộc mục cha (tối đa 5 tầng)</label>
+                <select id="selectParent"></select>
+              </div>
+            </div>
+
+            <div class="form-grid-2">
+              <div class="form-group">
+                <label for="inputPurpose">Mục đích thử nghiệm</label>
+                <textarea
+                  id="inputPurpose"
+                  rows="2"
+                  placeholder="Mô tả ngắn gọn mục tiêu, giả thuyết hoặc thông số cần kiểm chứng..."
+                ></textarea>
+              </div>
+
+              <div class="form-group">
+                <label for="inputSortOrder">Thứ tự sắp xếp trong mục lục</label>
+                <input id="inputSortOrder" type="number" value="0" step="1" />
+                <small class="field-hint">Số nhỏ hơn đứng trước. Mặc định là 0.</small>
+              </div>
+            </div>
+
+            <!-- Dynamic Links: Google Drive Videos & Papers -->
+            <div class="form-grid-2">
+              <div class="links-panel">
+                <div class="links-panel-header">
+                  <h3>🎬 Video Google Drive</h3>
+                  <button id="btnAddVideoRow" class="btn btn-outline btn-xs" type="button">+ Thêm video</button>
+                </div>
+                <p class="field-hint">Dán link chia sẻ Google Drive (bật quyền "Anyone with the link" để nhúng xem trực tiếp).</p>
+                <div id="videoRowsContainer" class="link-rows"></div>
+              </div>
+
+              <div class="links-panel">
+                <div class="links-panel-header">
+                  <h3>📄 Link bài báo</h3>
+                  <button id="btnAddPaperRow" class="btn btn-outline btn-xs" type="button">+ Thêm bài báo</button>
+                </div>
+                <p class="field-hint">Link arXiv, IEEE, DOI, Google Scholar hoặc PDF bài báo liên quan.</p>
+                <div id="paperRowsContainer" class="link-rows"></div>
+              </div>
+            </div>
+
+            <!-- Markdown + LaTeX Generator Toolbar & Split Editor -->
+            <div class="editor-body-section">
+              <div class="editor-body-header">
+                <label for="inputContent">Nội dung báo cáo (Markdown + LaTeX)</label>
+                <div class="preview-mode-tabs">
+                  <button type="button" class="tab-btn active" data-editor-layout="split">Chia đôi (Soạn + Xem trước)</button>
+                  <button type="button" class="tab-btn" data-editor-layout="write">Chỉ soạn thảo</button>
+                  <button type="button" class="tab-btn" data-editor-layout="preview">Chỉ xem trước</button>
+                </div>
+              </div>
+
+              <!-- LaTeX & Markdown Toolbar -->
+              <div id="latexToolbar" class="latex-toolbar">
+                <div class="toolbar-group">
+                  <span class="toolbar-label">Đầu mục:</span>
+                  <button type="button" class="tb-btn" data-insert="# " data-mode="line" title="Tiêu đề cấp 1">H1</button>
+                  <button type="button" class="tb-btn" data-insert="## " data-mode="line" title="Tiêu đề cấp 2">H2</button>
+                  <button type="button" class="tb-btn" data-insert="### " data-mode="line" title="Tiêu đề cấp 3">H3</button>
+                  <button type="button" class="tb-btn" data-wrap="**" data-placeholder="in đậm" title="In đậm"><strong>B</strong></button>
+                  <button type="button" class="tb-btn" data-wrap="*" data-placeholder="in nghiêng" title="In nghiêng"><em>I</em></button>
+                  <button type="button" class="tb-btn" data-insert="\n| Tham số | Giá trị | Ghi chú |\n| --- | --- | --- |\n| Kp | 1.2 | Ổn định |\n" title="Chèn bảng">Bảng</button>
+                  <button type="button" class="tb-btn" data-insert="\n```python\n# Code\n```\n" title="Khối code">Code</button>
+                </div>
+
+                <div class="toolbar-group">
+                  <span class="toolbar-label">LaTeX:</span>
+                  <button type="button" class="tb-btn tb-math" data-wrap="$" data-placeholder="x^2 + y^2 = r^2" title="Công thức cùng dòng">$...$</button>
+                  <button type="button" class="tb-btn tb-math" data-insert="\n$$\n\n$$\n" data-cursor-back="4" title="Công thức khối riêng">$$...$$</button>
+                  <button type="button" class="tb-btn tb-math" data-insert="\\frac{a}{b}" title="Phân số">a/b</button>
+                  <button type="button" class="tb-btn tb-math" data-insert="\\sqrt{x}" title="Căn bậc hai">√x</button>
+                  <button type="button" class="tb-btn tb-math" data-insert="x^{n}" title="Số mũ">xⁿ</button>
+                  <button type="button" class="tb-btn tb-math" data-insert="x_{i}" title="Chỉ số dưới">xᵢ</button>
+                  <button type="button" class="tb-btn tb-math" data-insert="\\sum_{i=1}^{n} x_i" title="Tổng Sigma">∑xᵢ</button>
+                  <button type="button" class="tb-btn tb-math" data-insert="\\int_{a}^{b} f(x)\\,dx" title="Tích phân">∫f(x)dx</button>
+                  <button type="button" class="tb-btn tb-math" data-insert="\\lim_{x \\to \\infty} f(x)" title="Giới hạn">lim</button>
+                  <button type="button" class="tb-btn tb-math" data-insert="\\frac{\\partial f}{\\partial x}" title="Đạo hàm riêng">∂f/∂x</button>
+                  <button type="button" class="tb-btn tb-math" data-insert="\\begin{bmatrix} a & b \\\\ c & d \\end{bmatrix}" title="Ma trận">[Ma trận]</button>
+                  <button type="button" class="tb-btn tb-math" data-insert="\\begin{cases} x, & x \\ge 0 \\\\ -x, & x < 0 \\end{cases}" title="Hàm nhiều nhánh">{Cases}</button>
+                  <button type="button" class="tb-btn tb-math" data-insert="\\vec{v}" title="Vector">v⃗</button>
+                  <button type="button" class="tb-btn tb-math" data-insert="\\alpha, \\beta, \\theta, \\lambda, \\sigma, \\Delta" title="Ký hiệu Hy Lạp">α β θ</button>
+                  <button type="button" class="tb-btn tb-math" data-insert="\\approx " title="Xấp xỉ">≈</button>
+                  <button type="button" class="tb-btn tb-math" data-insert="\\le " title="Nhỏ hơn hoặc bằng">≤</button>
+                  <button type="button" class="tb-btn tb-math" data-insert="\\ge " title="Lớn hơn hoặc bằng">≥</button>
+                  <button type="button" class="tb-btn tb-math" data-insert="\\times " title="Dấu nhân">×</button>
+                </div>
+              </div>
+
+              <div id="editorSplit" class="editor-split layout-split">
+                <div class="editor-pane-write">
+                  <textarea
+                    id="inputContent"
+                    rows="18"
+                    placeholder="Viết báo cáo bằng Markdown và LaTeX...&#10;&#10;Ví dụ:&#10;## 1. Thiết lập thí nghiệm&#10;Phương trình động lực học:&#10;$$&#10;M(q)\\ddot{q} + C(q,\\dot{q})\\dot{q} + g(q) = \\tau&#10;$$"
+                  ></textarea>
+                </div>
+                <div class="editor-pane-preview">
+                  <div class="preview-caption">Xem trước trực tiếp (Live Preview)</div>
+                  <div id="editorPreview" class="markdown-body"></div>
+                </div>
+              </div>
+            </div>
+          </form>
+        </section>
+      </main>
+
+      <!-- Right Sidebar: In-Article Table of Contents -->
+      <aside id="rightSidebar" class="sidebar-right">
+        <div class="toc-box">
+          <h3>Mục lục trong bài</h3>
+          <nav id="articleToc" class="article-toc">
+            <p class="toc-empty">Chọn một bài viết có tiêu đề (#, ##, ###) để xem mục lục.</p>
+          </nav>
+        </div>
+      </aside>
+    </div>
+  </div>
+
+  <!-- Login Modal -->
+  <div id="loginModal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="loginModalTitle">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 id="loginModalTitle">Đăng nhập tài khoản Admin</h2>
+        <button id="btnCloseLogin" class="icon-btn" type="button" aria-label="Đóng">✕</button>
+      </div>
+      <form id="loginForm" class="modal-body">
+        <p class="modal-desc">
+          Tài khoản được cấu hình trong <strong>Cloudflare Workers &amp; Pages → Settings → Environment variables</strong>.
+        </p>
+        <div id="loginError" class="alert-error hidden"></div>
+        <div class="form-group">
+          <label for="loginUsername">Tên đăng nhập</label>
+          <input id="loginUsername" type="text" required autocomplete="username" />
+        </div>
+        <div class="form-group">
+          <label for="loginPassword">Mật khẩu</label>
+          <input id="loginPassword" type="password" required autocomplete="current-password" />
+        </div>
+        <div class="modal-footer">
+          <button id="btnCancelLogin" class="btn btn-ghost" type="button">Hủy</button>
+          <button id="btnSubmitLogin" class="btn btn-primary" type="submit">Đăng nhập</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Confirm Delete Modal -->
+  <div id="deleteModal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="deleteModalTitle">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 id="deleteModalTitle">Xác nhận xóa bài thực nghiệm</h2>
+        <button id="btnCloseDelete" class="icon-btn" type="button" aria-label="Đóng">✕</button>
+      </div>
+      <div class="modal-body">
+        <p id="deleteModalMessage"></p>
+        <div class="modal-footer">
+          <button id="btnCancelDelete" class="btn btn-ghost" type="button">Hủy</button>
+          <button id="btnConfirmDelete" class="btn btn-danger" type="button">Xóa vĩnh viễn</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js" crossorigin="anonymous"></script>
+  <script src="/markdown.js"></script>
+  <script src="/app.js"></script>
+</body>
+</html>
