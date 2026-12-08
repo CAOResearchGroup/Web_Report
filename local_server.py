@@ -134,41 +134,48 @@ def normalize_url(raw) -> str | None:
     return trimmed
 
 
-def validate_links(videos, papers) -> list[dict]:
-    links = []
-
-    def check_group(items, kind: str, label_name: str):
-        if items is None:
-            return
-        if not isinstance(items, list):
-            raise ApiError(f"Danh sách {label_name} không hợp lệ.", 400)
-        for idx, item in enumerate(items):
-            if not isinstance(item, dict):
-                raise ApiError(f"Mục {label_name} #{idx + 1} không hợp lệ.", 400)
-            raw_url = item.get("url") if isinstance(item.get("url"), str) else ""
-            raw_label = item.get("label") if isinstance(item.get("label"), str) else ""
-            raw_url = raw_url.strip()
-            raw_label = raw_label.strip()
-            if not raw_url and not raw_label:
-                continue
-            normalized = normalize_url(raw_url)
-            if not normalized:
-                raise ApiError(
-                    f"Đường link {label_name} #{idx + 1} phải bắt đầu bằng http:// hoặc https://.",
-                    400,
-                )
-            links.append(
-                {
-                    "kind": kind,
-                    "label": raw_label[:200],
-                    "url": normalized,
-                    "sort_order": idx,
-                }
+def parse_link_array(items, label_name: str, extra_fields: dict | None = None) -> list[dict]:
+    out = []
+    if items is None:
+        return out
+    if not isinstance(items, list):
+        raise ApiError(f"Danh sách {label_name} không hợp lệ.", 400)
+    extra = extra_fields or {}
+    for idx, item in enumerate(items):
+        if not isinstance(item, dict):
+            raise ApiError(f"Mục {label_name} #{idx + 1} không hợp lệ.", 400)
+        raw_url = item.get("url") if isinstance(item.get("url"), str) else ""
+        raw_label = item.get("label") if isinstance(item.get("label"), str) else ""
+        raw_url = raw_url.strip()
+        raw_label = raw_label.strip()
+        if not raw_url and not raw_label:
+            continue
+        normalized = normalize_url(raw_url)
+        if not normalized:
+            raise ApiError(
+                f"Đường link {label_name} #{idx + 1} phải bắt đầu bằng http:// hoặc https://.",
+                400,
             )
+        out.append(
+            {
+                **extra,
+                "label": raw_label[:200],
+                "url": normalized,
+                "sort_order": idx,
+            }
+        )
+    return out
 
-    check_group(videos, "drive_video", "video Google Drive")
-    check_group(papers, "paper", "bài báo")
-    return links
+
+def validate_links(videos, papers) -> list[dict]:
+    return (
+        parse_link_array(videos, "video Google Drive", {"kind": "drive_video"})
+        + parse_link_array(papers, "bài báo", {"kind": "paper"})
+    )
+
+
+def validate_reports(reports) -> list[dict]:
+    return parse_link_array(reports, "báo cáo")
 
 
 def get_all_nodes_map(conn: sqlite3.Connection):
@@ -246,6 +253,11 @@ def get_tree(conn: sqlite3.Connection) -> list[dict]:
         for r in counts_rows
     }
 
+    report_rows = conn.execute(
+        "SELECT node_id, COUNT(*) AS report_count FROM node_reports GROUP BY node_id"
+    ).fetchall()
+    report_counts = {r["node_id"]: int(r["report_count"] or 0) for r in report_rows}
+
     out = []
     for row in rows:
         meta = by_id[row["id"]]
@@ -259,6 +271,7 @@ def get_tree(conn: sqlite3.Connection) -> list[dict]:
                 "sort_order": row["sort_order"],
                 "depth": meta["depth"],
                 "video_count": counts["video_count"],
+                "report_count": report_counts.get(row["id"], 0),
                 "paper_count": counts["paper_count"],
                 "updated_at": row["updated_at"],
             }
@@ -301,6 +314,16 @@ def get_node_detail(conn: sqlite3.Connection, nid: int) -> dict | None:
         elif lr["kind"] == "paper":
             papers.append(item)
 
+    report_rows = conn.execute(
+        "SELECT id, label, url, sort_order FROM node_reports "
+        "WHERE node_id = ? ORDER BY sort_order ASC, id ASC",
+        (nid,),
+    ).fetchall()
+    reports = [
+        {"id": rr["id"], "label": rr["label"], "url": rr["url"], "sort_order": rr["sort_order"]}
+        for rr in report_rows
+    ]
+
     children = []
     for cid in children_map.get(nid, []):
         c = by_id[cid]
@@ -318,6 +341,7 @@ def get_node_detail(conn: sqlite3.Connection, nid: int) -> dict | None:
     node["depth"] = by_id.get(nid, {}).get("depth", 1)
     node["breadcrumb"] = breadcrumb
     node["videos"] = videos
+    node["reports"] = reports
     node["papers"] = papers
     node["children"] = children
     return node
@@ -356,6 +380,7 @@ def create_node(conn: sqlite3.Connection, body: dict) -> dict:
     content = body.get("content") if isinstance(body.get("content"), str) else ""
     sort_order = parse_sort_order(body.get("sort_order"))
     links = validate_links(body.get("videos"), body.get("papers"))
+    reports = validate_reports(body.get("reports"))
 
     if parent_id is not None:
         _, by_id, _ = get_all_nodes_map(conn)
@@ -374,6 +399,11 @@ def create_node(conn: sqlite3.Connection, body: dict) -> dict:
         conn.execute(
             "INSERT INTO node_links (node_id, kind, label, url, sort_order) VALUES (?, ?, ?, ?, ?)",
             (new_id, l["kind"], l["label"], l["url"], l["sort_order"]),
+        )
+    for r in reports:
+        conn.execute(
+            "INSERT INTO node_reports (node_id, label, url, sort_order) VALUES (?, ?, ?, ?)",
+            (new_id, r["label"], r["url"], r["sort_order"]),
         )
     conn.commit()
     return get_node_detail(conn, new_id)
@@ -400,6 +430,7 @@ def update_node(conn: sqlite3.Connection, nid: int, body: dict) -> dict:
         else existing["sort_order"]
     )
     links = validate_links(body.get("videos"), body.get("papers"))
+    reports = validate_reports(body.get("reports"))
 
     if parent_id is not None:
         if parent_id == nid:
@@ -426,10 +457,16 @@ def update_node(conn: sqlite3.Connection, nid: int, body: dict) -> dict:
         (parent_id, title, purpose, content, sort_order, nid),
     )
     conn.execute("DELETE FROM node_links WHERE node_id = ?", (nid,))
+    conn.execute("DELETE FROM node_reports WHERE node_id = ?", (nid,))
     for l in links:
         conn.execute(
             "INSERT INTO node_links (node_id, kind, label, url, sort_order) VALUES (?, ?, ?, ?, ?)",
             (nid, l["kind"], l["label"], l["url"], l["sort_order"]),
+        )
+    for r in reports:
+        conn.execute(
+            "INSERT INTO node_reports (node_id, label, url, sort_order) VALUES (?, ?, ?, ?)",
+            (nid, r["label"], r["url"], r["sort_order"]),
         )
     conn.commit()
     return get_node_detail(conn, nid)
@@ -448,6 +485,7 @@ def delete_node(conn: sqlite3.Connection, nid: int) -> dict:
         queue.extend(children_map.get(cur, []))
 
     placeholders = ", ".join("?" for _ in ids_to_delete)
+    conn.execute(f"DELETE FROM node_reports WHERE node_id IN ({placeholders})", ids_to_delete)
     conn.execute(f"DELETE FROM node_links WHERE node_id IN ({placeholders})", ids_to_delete)
     conn.execute(f"DELETE FROM nodes WHERE id IN ({placeholders})", ids_to_delete)
     conn.commit()

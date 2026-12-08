@@ -52,6 +52,9 @@
     videosSection: $('videosSection'),
     videosCount: $('videosCount'),
     videosGrid: $('videosGrid'),
+    reportsSection: $('reportsSection'),
+    reportsCount: $('reportsCount'),
+    reportsList: $('reportsList'),
     papersSection: $('papersSection'),
     papersCount: $('papersCount'),
     papersList: $('papersList'),
@@ -70,6 +73,8 @@
     inputSortOrder: $('inputSortOrder'),
     btnAddVideoRow: $('btnAddVideoRow'),
     videoRowsContainer: $('videoRowsContainer'),
+    btnAddReportRow: $('btnAddReportRow'),
+    reportRowsContainer: $('reportRowsContainer'),
     btnAddPaperRow: $('btnAddPaperRow'),
     paperRowsContainer: $('paperRowsContainer'),
     latexToolbar: $('latexToolbar'),
@@ -288,6 +293,12 @@
           b.title = `${node.video_count} video Google Drive`;
           badges.appendChild(b);
         }
+        if (node.report_count > 0) {
+          const b = document.createElement('span');
+          b.textContent = `📋${node.report_count}`;
+          b.title = `${node.report_count} báo cáo`;
+          badges.appendChild(b);
+        }
         if (node.paper_count > 0) {
           const b = document.createElement('span');
           b.textContent = `📄${node.paper_count}`;
@@ -485,41 +496,59 @@
       els.videosSection.classList.add('hidden');
     }
 
-    // Papers
-    const papers = node.papers || [];
-    els.papersList.innerHTML = '';
-    if (papers.length > 0) {
-      els.papersSection.classList.remove('hidden');
-      els.papersCount.textContent = String(papers.length);
-      papers.forEach((p, idx) => {
-        const li = document.createElement('li');
-        li.className = 'paper-item';
+    // Reports & Papers (shared renderer)
+    function renderLinkListSection(sectionEl, countEl, listEl, items, defaultLabel, actionText) {
+      listEl.innerHTML = '';
+      if (items.length > 0) {
+        sectionEl.classList.remove('hidden');
+        countEl.textContent = String(items.length);
+        items.forEach((item, idx) => {
+          const li = document.createElement('li');
+          li.className = 'paper-item';
 
-        const info = document.createElement('div');
-        info.className = 'paper-info';
-        const lbl = document.createElement('span');
-        lbl.className = 'paper-label';
-        lbl.textContent = p.label || `Bài báo tham khảo #${idx + 1}`;
-        const urlSpan = document.createElement('span');
-        urlSpan.className = 'paper-url';
-        urlSpan.textContent = p.url;
-        info.appendChild(lbl);
-        info.appendChild(urlSpan);
+          const info = document.createElement('div');
+          info.className = 'paper-info';
+          const lbl = document.createElement('span');
+          lbl.className = 'paper-label';
+          lbl.textContent = item.label || `${defaultLabel} #${idx + 1}`;
+          const urlSpan = document.createElement('span');
+          urlSpan.className = 'paper-url';
+          urlSpan.textContent = item.url;
+          info.appendChild(lbl);
+          info.appendChild(urlSpan);
 
-        const openBtn = document.createElement('a');
-        openBtn.href = p.url;
-        openBtn.target = '_blank';
-        openBtn.rel = 'noopener noreferrer';
-        openBtn.className = 'btn btn-outline btn-xs';
-        openBtn.textContent = 'Đọc bài báo ↗';
+          const openBtn = document.createElement('a');
+          openBtn.href = item.url;
+          openBtn.target = '_blank';
+          openBtn.rel = 'noopener noreferrer';
+          openBtn.className = 'btn btn-outline btn-xs';
+          openBtn.textContent = actionText;
 
-        li.appendChild(info);
-        li.appendChild(openBtn);
-        els.papersList.appendChild(li);
-      });
-    } else {
-      els.papersSection.classList.add('hidden');
+          li.appendChild(info);
+          li.appendChild(openBtn);
+          listEl.appendChild(li);
+        });
+      } else {
+        sectionEl.classList.add('hidden');
+      }
     }
+
+    renderLinkListSection(
+      els.reportsSection,
+      els.reportsCount,
+      els.reportsList,
+      node.reports || [],
+      'Báo cáo',
+      'Mở báo cáo ↗'
+    );
+    renderLinkListSection(
+      els.papersSection,
+      els.papersCount,
+      els.papersList,
+      node.papers || [],
+      'Bài báo tham khảo',
+      'Đọc bài báo ↗'
+    );
 
     // Markdown + LaTeX
     const rendered = window.MarkdownRenderer.render(node.content || '');
@@ -714,6 +743,17 @@
       )
     );
 
+    els.reportRowsContainer.innerHTML = '';
+    const reports = editNode?.reports?.length ? editNode.reports : [{}];
+    reports.forEach((r) =>
+      addLinkRow(
+        els.reportRowsContainer,
+        'Tên báo cáo (VD: Báo cáo 08/12/26)',
+        'https://drive.google.com/file/d/.../view',
+        r
+      )
+    );
+
     els.paperRowsContainer.innerHTML = '';
     const papers = editNode?.papers?.length ? editNode.papers : [{}];
     papers.forEach((p) =>
@@ -746,6 +786,7 @@
       sort_order: Number(els.inputSortOrder.value || 0),
       content: els.inputContent.value,
       videos: collectLinkRows(els.videoRowsContainer),
+      reports: collectLinkRows(els.reportRowsContainer),
       papers: collectLinkRows(els.paperRowsContainer),
     };
 
@@ -982,6 +1023,13 @@
       addLinkRow(
         els.videoRowsContainer,
         'Tên video (VD: Lần chạy 2)',
+        'https://drive.google.com/file/d/.../view'
+      )
+    );
+    els.btnAddReportRow.addEventListener('click', () =>
+      addLinkRow(
+        els.reportRowsContainer,
+        'Tên báo cáo (VD: Báo cáo 08/12/26)',
         'https://drive.google.com/file/d/.../view'
       )
     );
