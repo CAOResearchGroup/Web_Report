@@ -52,6 +52,9 @@ def init_db() -> None:
     try:
         conn.execute("PRAGMA foreign_keys = ON;")
         conn.executescript(schema_sql)
+        cols = [r[1] for r in conn.execute("PRAGMA table_info(nodes)").fetchall()]
+        if "category" not in cols:
+            conn.execute("ALTER TABLE nodes ADD COLUMN category TEXT NOT NULL DEFAULT ''")
         conn.commit()
     finally:
         conn.close()
@@ -182,7 +185,7 @@ def get_all_nodes_map(conn: sqlite3.Connection):
     rows = [
         dict(r)
         for r in conn.execute(
-            "SELECT id, parent_id, title, purpose, sort_order, created_at, updated_at "
+            "SELECT id, parent_id, category, title, purpose, sort_order, created_at, updated_at "
             "FROM nodes ORDER BY sort_order ASC, id ASC"
         ).fetchall()
     ]
@@ -266,6 +269,7 @@ def get_tree(conn: sqlite3.Connection) -> list[dict]:
             {
                 "id": row["id"],
                 "parent_id": row["parent_id"],
+                "category": row.get("category") or "",
                 "title": row["title"],
                 "purpose": row["purpose"],
                 "sort_order": row["sort_order"],
@@ -281,7 +285,7 @@ def get_tree(conn: sqlite3.Connection) -> list[dict]:
 
 def get_node_detail(conn: sqlite3.Connection, nid: int) -> dict | None:
     row = conn.execute(
-        "SELECT id, parent_id, title, purpose, content, sort_order, created_at, updated_at "
+        "SELECT id, parent_id, category, title, purpose, content, sort_order, created_at, updated_at "
         "FROM nodes WHERE id = ?",
         (nid,),
     ).fetchone()
@@ -331,6 +335,7 @@ def get_node_detail(conn: sqlite3.Connection, nid: int) -> dict | None:
             {
                 "id": c["id"],
                 "parent_id": c["parent_id"],
+                "category": c.get("category") or "",
                 "title": c["title"],
                 "purpose": c["purpose"],
                 "sort_order": c["sort_order"],
@@ -373,9 +378,10 @@ def parse_sort_order(raw) -> int:
 def create_node(conn: sqlite3.Connection, body: dict) -> dict:
     title = body.get("title").strip() if isinstance(body.get("title"), str) else ""
     if not title:
-        raise ApiError("Tiêu đề bài thực nghiệm không được để trống.", 400)
+        raise ApiError("Tên bài thực nghiệm không được để trống.", 400)
 
     parent_id = parse_parent_id(body.get("parent_id"))
+    category = body.get("category").strip()[:200] if isinstance(body.get("category"), str) else ""
     purpose = body.get("purpose").strip() if isinstance(body.get("purpose"), str) else ""
     content = body.get("content") if isinstance(body.get("content"), str) else ""
     sort_order = parse_sort_order(body.get("sort_order"))
@@ -391,8 +397,8 @@ def create_node(conn: sqlite3.Connection, body: dict) -> dict:
             raise ApiError("Tối đa 5 tầng subtag (đầu mục con).", 400)
 
     cur = conn.execute(
-        "INSERT INTO nodes (parent_id, title, purpose, content, sort_order) VALUES (?, ?, ?, ?, ?)",
-        (parent_id, title, purpose, content, sort_order),
+        "INSERT INTO nodes (parent_id, category, title, purpose, content, sort_order) VALUES (?, ?, ?, ?, ?, ?)",
+        (parent_id, category, title, purpose, content, sort_order),
     )
     new_id = cur.lastrowid
     for l in links:
@@ -417,10 +423,15 @@ def update_node(conn: sqlite3.Connection, nid: int, body: dict) -> dict:
 
     title = body.get("title").strip() if isinstance(body.get("title"), str) else ""
     if not title:
-        raise ApiError("Tiêu đề bài thực nghiệm không được để trống.", 400)
+        raise ApiError("Tên bài thực nghiệm không được để trống.", 400)
 
     parent_id = (
         parse_parent_id(body.get("parent_id")) if "parent_id" in body else existing["parent_id"]
+    )
+    category = (
+        (body.get("category").strip()[:200] if isinstance(body.get("category"), str) else "")
+        if "category" in body
+        else (existing.get("category") or "")
     )
     purpose = body.get("purpose").strip() if isinstance(body.get("purpose"), str) else ""
     content = body.get("content") if isinstance(body.get("content"), str) else ""
@@ -450,11 +461,11 @@ def update_node(conn: sqlite3.Connection, nid: int, body: dict) -> dict:
     conn.execute(
         """
         UPDATE nodes
-        SET parent_id = ?, title = ?, purpose = ?, content = ?, sort_order = ?,
+        SET parent_id = ?, category = ?, title = ?, purpose = ?, content = ?, sort_order = ?,
             updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')
         WHERE id = ?
         """,
-        (parent_id, title, purpose, content, sort_order, nid),
+        (parent_id, category, title, purpose, content, sort_order, nid),
     )
     conn.execute("DELETE FROM node_links WHERE node_id = ?", (nid,))
     conn.execute("DELETE FROM node_reports WHERE node_id = ?", (nid,))

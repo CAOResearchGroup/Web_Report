@@ -324,6 +324,24 @@ a:hover {
   text-align: center;
 }
 
+.tree-group + .tree-group {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+}
+
+.tree-group-title {
+  font-size: 11.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+  color: var(--text-subtle);
+  padding: 2px 8px 5px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .tree-list {
   list-style: none;
   margin: 0;
@@ -482,14 +500,11 @@ a:hover {
   margin-bottom: 8px;
 }
 
-.depth-badge {
-  display: inline-block;
-  padding: 2px 9px;
-  border-radius: 999px;
-  background: var(--primary-soft);
-  color: var(--primary);
-  font-size: 12px;
+.article-category {
+  font-size: 12.5px;
   font-weight: 700;
+  color: var(--primary);
+  letter-spacing: 0.2px;
 }
 
 .updated-time {
@@ -891,6 +906,10 @@ a:hover {
 .form-group textarea:focus {
   outline: none;
   border-color: var(--primary);
+}
+
+#inputNewCategory {
+  margin-top: 6px;
 }
 
 .field-hint {

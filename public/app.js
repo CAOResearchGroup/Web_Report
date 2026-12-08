@@ -40,7 +40,7 @@
 
     readerView: $('readerView'),
     breadcrumbNav: $('breadcrumbNav'),
-    articleDepthBadge: $('articleDepthBadge'),
+    articleCategory: $('articleCategory'),
     articleUpdated: $('articleUpdated'),
     articleTitle: $('articleTitle'),
     adminArticleActions: $('adminArticleActions'),
@@ -67,6 +67,8 @@
     editorHeading: $('editorHeading'),
     btnCancelEdit: $('btnCancelEdit'),
     btnSaveNode: $('btnSaveNode'),
+    selectCategory: $('selectCategory'),
+    inputNewCategory: $('inputNewCategory'),
     inputTitle: $('inputTitle'),
     selectParent: $('selectParent'),
     inputPurpose: $('inputPurpose'),
@@ -211,6 +213,7 @@
     const visible = new Set();
     for (const n of state.treeNodes) {
       const match =
+        (n.category && n.category.toLowerCase().includes(q)) ||
         n.title.toLowerCase().includes(q) ||
         (n.purpose && n.purpose.toLowerCase().includes(q));
       if (match) {
@@ -243,6 +246,79 @@
 
     const visibleSet = computeVisibleSet(state.searchQuery.trim());
 
+    function buildNodeItem(id) {
+      const node = state.nodesById.get(id);
+      const subChildren = (state.childrenMap.get(id) || []).filter(
+        (cid) => !visibleSet || visibleSet.has(cid)
+      );
+      const hasChildren = subChildren.length > 0;
+      const isExpanded = Boolean(visibleSet) || state.expandedIds.has(id);
+
+      const li = document.createElement('li');
+
+      const row = document.createElement('div');
+      row.className = `tree-row${state.selectedId === id ? ' active' : ''}`;
+      row.dataset.id = String(id);
+
+      const toggleBtn = document.createElement('button');
+      toggleBtn.type = 'button';
+      toggleBtn.className = `tree-toggle${hasChildren ? '' : ' leaf'}`;
+      toggleBtn.textContent = hasChildren ? (isExpanded ? '▾' : '▸') : '•';
+      if (hasChildren) {
+        toggleBtn.title = isExpanded ? 'Thu gọn' : 'Mở rộng';
+        toggleBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          if (state.expandedIds.has(id)) {
+            state.expandedIds.delete(id);
+          } else {
+            state.expandedIds.add(id);
+          }
+          renderTree();
+        });
+      }
+
+      const label = document.createElement('span');
+      label.className = 'tree-label';
+      label.textContent = node.title;
+      label.title = node.title;
+
+      const badges = document.createElement('span');
+      badges.className = 'tree-badges';
+      if (node.video_count > 0) {
+        const b = document.createElement('span');
+        b.textContent = `🎬${node.video_count}`;
+        b.title = `${node.video_count} video Google Drive`;
+        badges.appendChild(b);
+      }
+      if (node.report_count > 0) {
+        const b = document.createElement('span');
+        b.textContent = `📋${node.report_count}`;
+        b.title = `${node.report_count} báo cáo`;
+        badges.appendChild(b);
+      }
+      if (node.paper_count > 0) {
+        const b = document.createElement('span');
+        b.textContent = `📄${node.paper_count}`;
+        b.title = `${node.paper_count} bài báo`;
+        badges.appendChild(b);
+      }
+
+      row.appendChild(toggleBtn);
+      row.appendChild(label);
+      row.appendChild(badges);
+
+      row.addEventListener('click', () => {
+        closeMobileSidebar();
+        navigateToNode(id);
+      });
+
+      li.appendChild(row);
+      if (hasChildren && isExpanded) {
+        li.appendChild(buildBranch(id));
+      }
+      return li;
+    }
+
     function buildBranch(parentId) {
       const childIds = state.childrenMap.get(parentId) || [];
       const ul = document.createElement('ul');
@@ -250,89 +326,63 @@
 
       for (const id of childIds) {
         if (visibleSet && !visibleSet.has(id)) continue;
-        const node = state.nodesById.get(id);
-        const subChildren = (state.childrenMap.get(id) || []).filter(
-          (cid) => !visibleSet || visibleSet.has(cid)
-        );
-        const hasChildren = subChildren.length > 0;
-        const isExpanded = Boolean(visibleSet) || state.expandedIds.has(id);
-
-        const li = document.createElement('li');
-
-        const row = document.createElement('div');
-        row.className = `tree-row${state.selectedId === id ? ' active' : ''}`;
-        row.dataset.id = String(id);
-
-        const toggleBtn = document.createElement('button');
-        toggleBtn.type = 'button';
-        toggleBtn.className = `tree-toggle${hasChildren ? '' : ' leaf'}`;
-        toggleBtn.textContent = hasChildren ? (isExpanded ? '▾' : '▸') : '•';
-        if (hasChildren) {
-          toggleBtn.title = isExpanded ? 'Thu gọn' : 'Mở rộng';
-          toggleBtn.addEventListener('click', (e) => {
-            e.stopPropagation();
-            if (state.expandedIds.has(id)) {
-              state.expandedIds.delete(id);
-            } else {
-              state.expandedIds.add(id);
-            }
-            renderTree();
-          });
-        }
-
-        const label = document.createElement('span');
-        label.className = 'tree-label';
-        label.textContent = node.title;
-        label.title = `${node.title} (Tầng ${node.depth}/${MAX_DEPTH})`;
-
-        const badges = document.createElement('span');
-        badges.className = 'tree-badges';
-        if (node.video_count > 0) {
-          const b = document.createElement('span');
-          b.textContent = `🎬${node.video_count}`;
-          b.title = `${node.video_count} video Google Drive`;
-          badges.appendChild(b);
-        }
-        if (node.report_count > 0) {
-          const b = document.createElement('span');
-          b.textContent = `📋${node.report_count}`;
-          b.title = `${node.report_count} báo cáo`;
-          badges.appendChild(b);
-        }
-        if (node.paper_count > 0) {
-          const b = document.createElement('span');
-          b.textContent = `📄${node.paper_count}`;
-          b.title = `${node.paper_count} bài báo`;
-          badges.appendChild(b);
-        }
-
-        row.appendChild(toggleBtn);
-        row.appendChild(label);
-        row.appendChild(badges);
-
-        row.addEventListener('click', () => {
-          closeMobileSidebar();
-          navigateToNode(id);
-        });
-
-        li.appendChild(row);
-        if (hasChildren && isExpanded) {
-          li.appendChild(buildBranch(id));
-        }
-        ul.appendChild(li);
+        ul.appendChild(buildNodeItem(id));
       }
       return ul;
     }
 
-    const treeEl = buildBranch(null);
-    if (treeEl.children.length === 0) {
+    const visibleRootIds = roots.filter((id) => !visibleSet || visibleSet.has(id));
+    if (visibleRootIds.length === 0) {
       const empty = document.createElement('div');
       empty.className = 'tree-empty';
       empty.textContent = 'Không tìm thấy bài thực nghiệm khớp từ khóa.';
       container.appendChild(empty);
       return;
     }
-    container.appendChild(treeEl);
+
+    const hasCategories = visibleRootIds.some((id) => {
+      const cat = state.nodesById.get(id)?.category;
+      return Boolean(cat && cat.trim());
+    });
+
+    if (!hasCategories) {
+      container.appendChild(buildBranch(null));
+      return;
+    }
+
+    // Group visible root nodes by category (preserving order, uncategorized under "Khác" at the end)
+    const groups = new Map();
+    const uncategorized = [];
+    for (const id of visibleRootIds) {
+      const cat = (state.nodesById.get(id)?.category || '').trim();
+      if (!cat) {
+        uncategorized.push(id);
+      } else {
+        if (!groups.has(cat)) groups.set(cat, []);
+        groups.get(cat).push(id);
+      }
+    }
+    if (uncategorized.length > 0) {
+      groups.set('Khác', uncategorized);
+    }
+
+    for (const [catName, ids] of groups.entries()) {
+      const groupWrap = document.createElement('div');
+      groupWrap.className = 'tree-group';
+
+      const heading = document.createElement('div');
+      heading.className = 'tree-group-title';
+      heading.textContent = catName;
+      groupWrap.appendChild(heading);
+
+      const ul = document.createElement('ul');
+      ul.className = 'tree-list';
+      for (const id of ids) {
+        ul.appendChild(buildNodeItem(id));
+      }
+      groupWrap.appendChild(ul);
+      container.appendChild(groupWrap);
+    }
   }
 
   function expandAncestors(nodeId) {
@@ -433,7 +483,13 @@
       }
     }
 
-    els.articleDepthBadge.textContent = `Tầng ${node.depth}/${MAX_DEPTH}`;
+    if (node.category && node.category.trim()) {
+      els.articleCategory.textContent = node.category;
+      els.articleCategory.classList.remove('hidden');
+    } else {
+      els.articleCategory.textContent = '';
+      els.articleCategory.classList.add('hidden');
+    }
     els.articleUpdated.textContent = formatDateTime(node.updated_at);
     els.articleTitle.textContent = node.title;
     els.btnAddChildNode.classList.toggle('hidden', node.depth >= MAX_DEPTH);
@@ -572,11 +628,13 @@
         const t = document.createElement('div');
         t.className = 'child-card-title';
         t.textContent = ch.title;
-        const p = document.createElement('div');
-        p.className = 'child-card-purpose';
-        p.textContent = ch.purpose || `Subtag tầng ${ch.depth}`;
         card.appendChild(t);
-        card.appendChild(p);
+        if (ch.purpose) {
+          const p = document.createElement('div');
+          p.className = 'child-card-purpose';
+          p.textContent = ch.purpose;
+          card.appendChild(p);
+        }
         els.childrenGrid.appendChild(card);
       }
     } else {
@@ -632,11 +690,59 @@
     return 1 + Math.max(...children.map((cid) => getSubtreeHeight(cid)));
   }
 
+  function getUniqueCategories() {
+    const set = new Set();
+    for (const n of state.treeNodes) {
+      if (n.category && n.category.trim()) {
+        set.add(n.category.trim());
+      }
+    }
+    return Array.from(set).sort((a, b) => a.localeCompare(b, 'vi'));
+  }
+
+  function populateCategorySelect(currentCategory) {
+    els.selectCategory.innerHTML = '';
+
+    const emptyOpt = document.createElement('option');
+    emptyOpt.value = '';
+    emptyOpt.textContent = '— Chọn tiêu đề mục —';
+    els.selectCategory.appendChild(emptyOpt);
+
+    const categories = getUniqueCategories();
+    const cleanCurrent = (currentCategory || '').trim();
+    if (cleanCurrent && !categories.includes(cleanCurrent)) {
+      categories.unshift(cleanCurrent);
+    }
+
+    for (const cat of categories) {
+      const opt = document.createElement('option');
+      opt.value = cat;
+      opt.textContent = cat;
+      els.selectCategory.appendChild(opt);
+    }
+
+    const newOpt = document.createElement('option');
+    newOpt.value = '__new__';
+    newOpt.textContent = '+ Thêm tiêu đề mục mới...';
+    els.selectCategory.appendChild(newOpt);
+
+    els.selectCategory.value = cleanCurrent || '';
+    els.inputNewCategory.value = '';
+    els.inputNewCategory.classList.add('hidden');
+  }
+
+  function getSelectedCategory() {
+    if (els.selectCategory.value === '__new__') {
+      return els.inputNewCategory.value.trim();
+    }
+    return els.selectCategory.value.trim();
+  }
+
   function populateParentSelect(selectedParentId, editingNodeId) {
     els.selectParent.innerHTML = '';
     const rootOpt = document.createElement('option');
     rootOpt.value = '';
-    rootOpt.textContent = '— Cấp cao nhất (Tầng 1) —';
+    rootOpt.textContent = '— Cấp cao nhất —';
     els.selectParent.appendChild(rootOpt);
 
     const forbidden = editingNodeId ? getDescendantSet(editingNodeId) : new Set();
@@ -653,8 +759,8 @@
         const suffix = forbidden.has(n.id)
           ? ' (không hợp lệ)'
           : wouldExceed
-            ? ' (đã đạt tối đa 5 tầng)'
-            : ` (Tầng ${n.depth})`;
+            ? ' (đã đạt giới hạn phân cấp)'
+            : '';
         opt.textContent = `${prefix}${n.title}${suffix}`;
         els.selectParent.appendChild(opt);
         walk(n.id, `${prefix}— `);
@@ -730,6 +836,12 @@
     els.inputContent.value = editNode ? editNode.content || '' : '';
 
     const parentId = editNode ? editNode.parent_id : defaultParentId;
+    const defaultCategory = editNode
+      ? editNode.category || ''
+      : defaultParentId
+        ? state.nodesById.get(defaultParentId)?.category || ''
+        : '';
+    populateCategorySelect(defaultCategory);
     populateParentSelect(parentId, editNode ? editNode.id : null);
 
     els.videoRowsContainer.innerHTML = '';
@@ -771,15 +883,22 @@
   }
 
   async function saveEditor() {
+    if (els.selectCategory.value === '__new__' && !els.inputNewCategory.value.trim()) {
+      showToast('Vui lòng nhập tên tiêu đề mục mới hoặc chọn mục khác.', 'error');
+      els.inputNewCategory.focus();
+      return;
+    }
+
     const title = els.inputTitle.value.trim();
     if (!title) {
-      showToast('Vui lòng nhập tiêu đề bài thực nghiệm.', 'error');
+      showToast('Vui lòng nhập tên bài thực nghiệm.', 'error');
       els.inputTitle.focus();
       return;
     }
 
     const parentVal = els.selectParent.value;
     const payload = {
+      category: getSelectedCategory(),
       title,
       parent_id: parentVal ? Number(parentVal) : null,
       purpose: els.inputPurpose.value.trim(),
@@ -1018,6 +1137,16 @@
       }
     });
     els.btnSaveNode.addEventListener('click', saveEditor);
+
+    els.selectCategory.addEventListener('change', () => {
+      if (els.selectCategory.value === '__new__') {
+        els.inputNewCategory.classList.remove('hidden');
+        els.inputNewCategory.focus();
+      } else {
+        els.inputNewCategory.value = '';
+        els.inputNewCategory.classList.add('hidden');
+      }
+    });
 
     els.btnAddVideoRow.addEventListener('click', () =>
       addLinkRow(
