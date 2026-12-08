@@ -14,8 +14,9 @@
     searchQuery: '',
     selectedId: null,
     selectedNode: null,
-    mode: 'welcome', // 'welcome' | 'read' | 'edit'
-    editTargetId: null, // null = creating new, number = editing existing
+    mode: 'welcome', // 'welcome' | 'folder' | 'read' | 'edit'
+    editTargetId: null, // null = creating new article, number = editing existing article
+    folderModalTargetId: null, // null = creating new folder, number = editing existing folder
     toastTimer: null,
   };
 
@@ -32,11 +33,34 @@
     btnOpenLogin: $('btnOpenLogin'),
     btnLogout: $('btnLogout'),
     nodeCountBadge: $('nodeCountBadge'),
-    btnNewRoot: $('btnNewRoot'),
+    sidebarAdminActions: $('sidebarAdminActions'),
+    btnNewFolder: $('btnNewFolder'),
+    btnNewArticle: $('btnNewArticle'),
     treeContainer: $('treeContainer'),
 
     welcomeView: $('welcomeView'),
+    welcomeActions: $('welcomeActions'),
     btnWelcomeNew: $('btnWelcomeNew'),
+    btnWelcomeArticle: $('btnWelcomeArticle'),
+
+    folderView: $('folderView'),
+    folderBreadcrumbNav: $('folderBreadcrumbNav'),
+    folderViewUpdated: $('folderViewUpdated'),
+    folderViewTitle: $('folderViewTitle'),
+    adminFolderActions: $('adminFolderActions'),
+    btnFolderAddArticle: $('btnFolderAddArticle'),
+    btnFolderAddSubfolder: $('btnFolderAddSubfolder'),
+    btnFolderEdit: $('btnFolderEdit'),
+    btnFolderDelete: $('btnFolderDelete'),
+    folderDescSection: $('folderDescSection'),
+    folderViewPurpose: $('folderViewPurpose'),
+    folderSubfoldersSection: $('folderSubfoldersSection'),
+    folderSubfoldersCount: $('folderSubfoldersCount'),
+    folderSubfoldersList: $('folderSubfoldersList'),
+    folderArticlesSection: $('folderArticlesSection'),
+    folderArticlesCount: $('folderArticlesCount'),
+    folderArticlesList: $('folderArticlesList'),
+    folderEmptyMsg: $('folderEmptyMsg'),
 
     readerView: $('readerView'),
     breadcrumbNav: $('breadcrumbNav'),
@@ -45,7 +69,6 @@
     articleTitle: $('articleTitle'),
     adminArticleActions: $('adminArticleActions'),
     btnEditNode: $('btnEditNode'),
-    btnAddChildNode: $('btnAddChildNode'),
     btnDeleteNode: $('btnDeleteNode'),
     purposeSection: $('purposeSection'),
     articlePurpose: $('articlePurpose'),
@@ -59,18 +82,14 @@
     papersCount: $('papersCount'),
     papersList: $('papersList'),
     articleBody: $('articleBody'),
-    childrenSection: $('childrenSection'),
-    childrenCount: $('childrenCount'),
-    childrenGrid: $('childrenGrid'),
 
     editorView: $('editorView'),
     editorHeading: $('editorHeading'),
     btnCancelEdit: $('btnCancelEdit'),
     btnSaveNode: $('btnSaveNode'),
-    selectCategory: $('selectCategory'),
-    inputNewCategory: $('inputNewCategory'),
     inputTitle: $('inputTitle'),
     selectParent: $('selectParent'),
+    inputNewFolderName: $('inputNewFolderName'),
     inputPurpose: $('inputPurpose'),
     inputSortOrder: $('inputSortOrder'),
     btnAddVideoRow: $('btnAddVideoRow'),
@@ -94,6 +113,18 @@
     btnCloseLogin: $('btnCloseLogin'),
     btnCancelLogin: $('btnCancelLogin'),
     btnSubmitLogin: $('btnSubmitLogin'),
+
+    folderModal: $('folderModal'),
+    folderModalTitle: $('folderModalTitle'),
+    folderForm: $('folderForm'),
+    folderModalError: $('folderModalError'),
+    folderModalTitleInput: $('folderModalTitleInput'),
+    folderModalParentSelect: $('folderModalParentSelect'),
+    folderModalPurposeInput: $('folderModalPurposeInput'),
+    folderModalSortInput: $('folderModalSortInput'),
+    btnCloseFolderModal: $('btnCloseFolderModal'),
+    btnCancelFolderModal: $('btnCancelFolderModal'),
+    btnSaveFolderModal: $('btnSaveFolderModal'),
 
     deleteModal: $('deleteModal'),
     deleteModalMessage: $('deleteModalMessage'),
@@ -166,16 +197,18 @@
       els.authBadge.className = 'auth-badge admin';
       els.btnOpenLogin.classList.add('hidden');
       els.btnLogout.classList.remove('hidden');
-      els.btnNewRoot.classList.remove('hidden');
-      els.btnWelcomeNew.classList.remove('hidden');
+      els.sidebarAdminActions.classList.remove('hidden');
+      els.welcomeActions.classList.remove('hidden');
+      els.adminFolderActions.classList.remove('hidden');
       els.adminArticleActions.classList.remove('hidden');
     } else {
       els.authBadge.textContent = '';
       els.authBadge.className = 'auth-badge hidden';
       els.btnOpenLogin.classList.remove('hidden');
       els.btnLogout.classList.add('hidden');
-      els.btnNewRoot.classList.add('hidden');
-      els.btnWelcomeNew.classList.add('hidden');
+      els.sidebarAdminActions.classList.add('hidden');
+      els.welcomeActions.classList.add('hidden');
+      els.adminFolderActions.classList.add('hidden');
       els.adminArticleActions.classList.add('hidden');
     }
   }
@@ -238,7 +271,7 @@
       const empty = document.createElement('div');
       empty.className = 'tree-empty';
       empty.textContent = state.isAdmin
-        ? 'Chưa có bài thực nghiệm nào. Bấm "+ Bài thực nghiệm mới" để bắt đầu.'
+        ? 'Chưa có mục nào. Bấm "+ Thêm đầu mục" hoặc "+ Thêm bài viết" để bắt đầu.'
         : 'Chưa có bài thực nghiệm nào được tạo.';
       container.appendChild(empty);
       return;
@@ -248,6 +281,7 @@
 
     function buildNodeItem(id) {
       const node = state.nodesById.get(id);
+      const isFolder = node.node_type === 'folder';
       const subChildren = (state.childrenMap.get(id) || []).filter(
         (cid) => !visibleSet || visibleSet.has(cid)
       );
@@ -257,7 +291,7 @@
       const li = document.createElement('li');
 
       const row = document.createElement('div');
-      row.className = `tree-row${state.selectedId === id ? ' active' : ''}`;
+      row.className = `tree-row${isFolder ? ' tree-row-folder' : ''}${state.selectedId === id ? ' active' : ''}`;
       row.dataset.id = String(id);
 
       const toggleBtn = document.createElement('button');
@@ -277,6 +311,16 @@
         });
       }
 
+      if (isFolder) {
+        const icon = document.createElement('span');
+        icon.className = 'tree-icon';
+        icon.textContent = hasChildren && isExpanded ? '📂' : '📁';
+        row.appendChild(toggleBtn);
+        row.appendChild(icon);
+      } else {
+        row.appendChild(toggleBtn);
+      }
+
       const label = document.createElement('span');
       label.className = 'tree-label';
       label.textContent = node.title;
@@ -284,26 +328,27 @@
 
       const badges = document.createElement('span');
       badges.className = 'tree-badges';
-      if (node.video_count > 0) {
-        const b = document.createElement('span');
-        b.textContent = `🎬${node.video_count}`;
-        b.title = `${node.video_count} video Google Drive`;
-        badges.appendChild(b);
-      }
-      if (node.report_count > 0) {
-        const b = document.createElement('span');
-        b.textContent = `📋${node.report_count}`;
-        b.title = `${node.report_count} báo cáo`;
-        badges.appendChild(b);
-      }
-      if (node.paper_count > 0) {
-        const b = document.createElement('span');
-        b.textContent = `📄${node.paper_count}`;
-        b.title = `${node.paper_count} bài báo`;
-        badges.appendChild(b);
+      if (!isFolder) {
+        if (node.video_count > 0) {
+          const b = document.createElement('span');
+          b.textContent = `🎬${node.video_count}`;
+          b.title = `${node.video_count} video Google Drive`;
+          badges.appendChild(b);
+        }
+        if (node.report_count > 0) {
+          const b = document.createElement('span');
+          b.textContent = `📋${node.report_count}`;
+          b.title = `${node.report_count} báo cáo`;
+          badges.appendChild(b);
+        }
+        if (node.paper_count > 0) {
+          const b = document.createElement('span');
+          b.textContent = `📄${node.paper_count}`;
+          b.title = `${node.paper_count} bài báo`;
+          badges.appendChild(b);
+        }
       }
 
-      row.appendChild(toggleBtn);
       row.appendChild(label);
       row.appendChild(badges);
 
@@ -340,49 +385,7 @@
       return;
     }
 
-    const hasCategories = visibleRootIds.some((id) => {
-      const cat = state.nodesById.get(id)?.category;
-      return Boolean(cat && cat.trim());
-    });
-
-    if (!hasCategories) {
-      container.appendChild(buildBranch(null));
-      return;
-    }
-
-    // Group visible root nodes by category (preserving order, uncategorized under "Khác" at the end)
-    const groups = new Map();
-    const uncategorized = [];
-    for (const id of visibleRootIds) {
-      const cat = (state.nodesById.get(id)?.category || '').trim();
-      if (!cat) {
-        uncategorized.push(id);
-      } else {
-        if (!groups.has(cat)) groups.set(cat, []);
-        groups.get(cat).push(id);
-      }
-    }
-    if (uncategorized.length > 0) {
-      groups.set('Khác', uncategorized);
-    }
-
-    for (const [catName, ids] of groups.entries()) {
-      const groupWrap = document.createElement('div');
-      groupWrap.className = 'tree-group';
-
-      const heading = document.createElement('div');
-      heading.className = 'tree-group-title';
-      heading.textContent = catName;
-      groupWrap.appendChild(heading);
-
-      const ul = document.createElement('ul');
-      ul.className = 'tree-list';
-      for (const id of ids) {
-        ul.appendChild(buildNodeItem(id));
-      }
-      groupWrap.appendChild(ul);
-      container.appendChild(groupWrap);
-    }
+    container.appendChild(buildBranch(null));
   }
 
   function expandAncestors(nodeId) {
@@ -409,9 +412,10 @@
   function setMode(mode) {
     state.mode = mode;
     els.welcomeView.classList.toggle('hidden', mode !== 'welcome');
+    els.folderView.classList.toggle('hidden', mode !== 'folder');
     els.readerView.classList.toggle('hidden', mode !== 'read');
     els.editorView.classList.toggle('hidden', mode !== 'edit');
-    if (mode === 'welcome') {
+    if (mode === 'welcome' || mode === 'folder') {
       renderToc([]);
     }
   }
@@ -444,14 +448,8 @@
     }
   }
 
-  function renderReader(node) {
-    state.selectedId = node.id;
-    state.selectedNode = node;
-    expandAncestors(node.id);
-    renderTree();
-
-    // Breadcrumb
-    els.breadcrumbNav.innerHTML = '';
+  function renderBreadcrumb(navEl, breadcrumb, currentId) {
+    navEl.innerHTML = '';
     const homeLink = document.createElement('a');
     homeLink.href = '#/';
     homeLink.textContent = 'Trang chủ';
@@ -459,18 +457,18 @@
       e.preventDefault();
       navigateHome();
     });
-    els.breadcrumbNav.appendChild(homeLink);
+    navEl.appendChild(homeLink);
 
-    for (const bc of node.breadcrumb || []) {
+    for (const bc of breadcrumb || []) {
       const sep = document.createElement('span');
       sep.className = 'breadcrumb-sep';
       sep.textContent = '/';
-      els.breadcrumbNav.appendChild(sep);
+      navEl.appendChild(sep);
 
-      if (bc.id === node.id) {
+      if (bc.id === currentId) {
         const cur = document.createElement('span');
         cur.textContent = bc.title;
-        els.breadcrumbNav.appendChild(cur);
+        navEl.appendChild(cur);
       } else {
         const link = document.createElement('a');
         link.href = `#/node/${bc.id}`;
@@ -479,12 +477,115 @@
           e.preventDefault();
           navigateToNode(bc.id);
         });
-        els.breadcrumbNav.appendChild(link);
+        navEl.appendChild(link);
       }
     }
+  }
 
-    if (node.category && node.category.trim()) {
-      els.articleCategory.textContent = node.category;
+  function renderFolderView(node) {
+    state.selectedId = node.id;
+    state.selectedNode = node;
+    state.expandedIds.add(node.id);
+    expandAncestors(node.id);
+    renderTree();
+
+    renderBreadcrumb(els.folderBreadcrumbNav, node.breadcrumb, node.id);
+    els.folderViewUpdated.textContent = formatDateTime(node.updated_at);
+    els.folderViewTitle.textContent = node.title;
+    els.btnFolderAddSubfolder.classList.toggle('hidden', node.depth >= MAX_DEPTH);
+
+    if (node.purpose && node.purpose.trim()) {
+      els.folderViewPurpose.textContent = node.purpose;
+      els.folderDescSection.classList.remove('hidden');
+    } else {
+      els.folderDescSection.classList.add('hidden');
+    }
+
+    const children = node.children || [];
+    const subfolders = children.filter((c) => c.node_type === 'folder');
+    const articles = children.filter((c) => c.node_type !== 'folder');
+
+    function buildFolderRow(item, isSubfolder) {
+      const a = document.createElement('a');
+      a.href = `#/node/${item.id}`;
+      a.className = 'folder-item-row';
+      a.addEventListener('click', (e) => {
+        e.preventDefault();
+        navigateToNode(item.id);
+      });
+
+      const main = document.createElement('div');
+      main.className = 'folder-item-main';
+      const t = document.createElement('div');
+      t.className = 'folder-item-title';
+      t.textContent = `${isSubfolder ? '📁' : '📝'} ${item.title}`;
+      main.appendChild(t);
+      if (item.purpose) {
+        const p = document.createElement('div');
+        p.className = 'folder-item-purpose';
+        p.textContent = item.purpose;
+        main.appendChild(p);
+      }
+      a.appendChild(main);
+
+      const meta = document.createElement('div');
+      meta.className = 'folder-item-meta';
+      if (!isSubfolder) {
+        if (item.video_count > 0) meta.append(`🎬 ${item.video_count} `);
+        if (item.report_count > 0) meta.append(`📋 ${item.report_count} `);
+        if (item.paper_count > 0) meta.append(`📄 ${item.paper_count}`);
+      }
+      a.appendChild(meta);
+      return a;
+    }
+
+    els.folderSubfoldersList.innerHTML = '';
+    if (subfolders.length > 0) {
+      els.folderSubfoldersSection.classList.remove('hidden');
+      els.folderSubfoldersCount.textContent = String(subfolders.length);
+      for (const sf of subfolders) {
+        els.folderSubfoldersList.appendChild(buildFolderRow(sf, true));
+      }
+    } else {
+      els.folderSubfoldersSection.classList.add('hidden');
+    }
+
+    els.folderArticlesList.innerHTML = '';
+    if (articles.length > 0) {
+      els.folderArticlesSection.classList.remove('hidden');
+      els.folderArticlesCount.textContent = String(articles.length);
+      for (const art of articles) {
+        els.folderArticlesList.appendChild(buildFolderRow(art, false));
+      }
+    } else {
+      els.folderArticlesSection.classList.add('hidden');
+    }
+
+    els.folderEmptyMsg.classList.toggle(
+      'hidden',
+      subfolders.length > 0 || articles.length > 0
+    );
+
+    setMode('folder');
+    updateAuthUI();
+  }
+
+  function renderReader(node) {
+    state.selectedId = node.id;
+    state.selectedNode = node;
+    expandAncestors(node.id);
+    renderTree();
+
+    renderBreadcrumb(els.breadcrumbNav, node.breadcrumb, node.id);
+
+    const parentFolder =
+      node.parent_id != null ? state.nodesById.get(node.parent_id) : null;
+    const categoryText =
+      parentFolder && parentFolder.node_type === 'folder'
+        ? parentFolder.title
+        : (node.category || '').trim();
+    if (categoryText) {
+      els.articleCategory.textContent = categoryText;
       els.articleCategory.classList.remove('hidden');
     } else {
       els.articleCategory.textContent = '';
@@ -492,7 +593,6 @@
     }
     els.articleUpdated.textContent = formatDateTime(node.updated_at);
     els.articleTitle.textContent = node.title;
-    els.btnAddChildNode.classList.toggle('hidden', node.depth >= MAX_DEPTH);
 
     // Purpose
     if (node.purpose && node.purpose.trim()) {
@@ -611,38 +711,16 @@
     els.articleBody.innerHTML = rendered.html;
     renderToc(rendered.toc);
 
-    // Direct children
-    const children = node.children || [];
-    els.childrenGrid.innerHTML = '';
-    if (children.length > 0) {
-      els.childrenSection.classList.remove('hidden');
-      els.childrenCount.textContent = String(children.length);
-      for (const ch of children) {
-        const card = document.createElement('a');
-        card.href = `#/node/${ch.id}`;
-        card.className = 'child-card';
-        card.addEventListener('click', (e) => {
-          e.preventDefault();
-          navigateToNode(ch.id);
-        });
-        const t = document.createElement('div');
-        t.className = 'child-card-title';
-        t.textContent = ch.title;
-        card.appendChild(t);
-        if (ch.purpose) {
-          const p = document.createElement('div');
-          p.className = 'child-card-purpose';
-          p.textContent = ch.purpose;
-          card.appendChild(p);
-        }
-        els.childrenGrid.appendChild(card);
-      }
-    } else {
-      els.childrenSection.classList.add('hidden');
-    }
-
     setMode('read');
     updateAuthUI();
+  }
+
+  function displayNodeDetail(node) {
+    if (node.node_type === 'folder') {
+      renderFolderView(node);
+    } else {
+      renderReader(node);
+    }
   }
 
   async function openNode(id, updateHash = true) {
@@ -651,9 +729,9 @@
     }
     try {
       const data = await apiFetch(`/api/nodes/${id}`);
-      renderReader(data.node);
+      displayNodeDetail(data.node);
     } catch (err) {
-      showToast(err.message || 'Không tải được bài viết.', 'error');
+      showToast(err.message || 'Không tải được nội dung.', 'error');
       navigateHome();
     }
   }
@@ -684,73 +762,32 @@
     return res;
   }
 
-  function getSubtreeHeight(id) {
-    const children = state.childrenMap.get(id) || [];
-    if (children.length === 0) return 1;
-    return 1 + Math.max(...children.map((cid) => getSubtreeHeight(cid)));
-  }
-
-  function getUniqueCategories() {
-    const set = new Set();
-    for (const n of state.treeNodes) {
-      if (n.category && n.category.trim()) {
-        set.add(n.category.trim());
+  function getFolderSubtreeHeight(id) {
+    let maxH = 0;
+    for (const cid of state.childrenMap.get(id) || []) {
+      const c = state.nodesById.get(cid);
+      if (c && c.node_type === 'folder') {
+        const h = getFolderSubtreeHeight(cid);
+        if (h > maxH) maxH = h;
       }
     }
-    return Array.from(set).sort((a, b) => a.localeCompare(b, 'vi'));
+    return 1 + maxH;
   }
 
-  function populateCategorySelect(currentCategory) {
-    els.selectCategory.innerHTML = '';
-
-    const emptyOpt = document.createElement('option');
-    emptyOpt.value = '';
-    emptyOpt.textContent = '— Chọn tiêu đề mục —';
-    els.selectCategory.appendChild(emptyOpt);
-
-    const categories = getUniqueCategories();
-    const cleanCurrent = (currentCategory || '').trim();
-    if (cleanCurrent && !categories.includes(cleanCurrent)) {
-      categories.unshift(cleanCurrent);
-    }
-
-    for (const cat of categories) {
-      const opt = document.createElement('option');
-      opt.value = cat;
-      opt.textContent = cat;
-      els.selectCategory.appendChild(opt);
-    }
-
-    const newOpt = document.createElement('option');
-    newOpt.value = '__new__';
-    newOpt.textContent = '+ Thêm tiêu đề mục mới...';
-    els.selectCategory.appendChild(newOpt);
-
-    els.selectCategory.value = cleanCurrent || '';
-    els.inputNewCategory.value = '';
-    els.inputNewCategory.classList.add('hidden');
-  }
-
-  function getSelectedCategory() {
-    if (els.selectCategory.value === '__new__') {
-      return els.inputNewCategory.value.trim();
-    }
-    return els.selectCategory.value.trim();
-  }
-
-  function populateParentSelect(selectedParentId, editingNodeId) {
-    els.selectParent.innerHTML = '';
+  function populateFolderParentSelect(selectedParentId, editingFolderId) {
+    els.folderModalParentSelect.innerHTML = '';
     const rootOpt = document.createElement('option');
     rootOpt.value = '';
-    rootOpt.textContent = '— Cấp cao nhất —';
-    els.selectParent.appendChild(rootOpt);
+    rootOpt.textContent = '— Đầu mục lớn nhất —';
+    els.folderModalParentSelect.appendChild(rootOpt);
 
-    const forbidden = editingNodeId ? getDescendantSet(editingNodeId) : new Set();
-    const movingHeight = editingNodeId ? getSubtreeHeight(editingNodeId) : 1;
+    const forbidden = editingFolderId ? getDescendantSet(editingFolderId) : new Set();
+    const movingHeight = editingFolderId ? getFolderSubtreeHeight(editingFolderId) : 1;
 
     function walk(parentId, prefix) {
       for (const id of state.childrenMap.get(parentId) || []) {
         const n = state.nodesById.get(id);
+        if (n.node_type !== 'folder') continue;
         const opt = document.createElement('option');
         opt.value = String(n.id);
         const wouldExceed = n.depth + movingHeight > MAX_DEPTH;
@@ -762,13 +799,55 @@
             ? ' (đã đạt giới hạn phân cấp)'
             : '';
         opt.textContent = `${prefix}${n.title}${suffix}`;
+        els.folderModalParentSelect.appendChild(opt);
+        walk(n.id, `${prefix}— `);
+      }
+    }
+
+    walk(null, '');
+    els.folderModalParentSelect.value = selectedParentId ? String(selectedParentId) : '';
+  }
+
+  function populateArticleParentSelect(selectedParentId) {
+    els.selectParent.innerHTML = '';
+    const rootOpt = document.createElement('option');
+    rootOpt.value = '';
+    rootOpt.textContent = '— Không thuộc đầu mục —';
+    els.selectParent.appendChild(rootOpt);
+
+    function walk(parentId, prefix) {
+      for (const id of state.childrenMap.get(parentId) || []) {
+        const n = state.nodesById.get(id);
+        if (n.node_type !== 'folder') continue;
+        const opt = document.createElement('option');
+        opt.value = String(n.id);
+        opt.textContent = `${prefix}${n.title}`;
         els.selectParent.appendChild(opt);
         walk(n.id, `${prefix}— `);
       }
     }
 
     walk(null, '');
+
+    // Preserve legacy parent if an old article was nested under a non-folder node
+    if (selectedParentId != null) {
+      const curParent = state.nodesById.get(selectedParentId);
+      if (curParent && curParent.node_type !== 'folder') {
+        const legacyOpt = document.createElement('option');
+        legacyOpt.value = String(curParent.id);
+        legacyOpt.textContent = `${curParent.title} (mục hiện tại)`;
+        els.selectParent.appendChild(legacyOpt);
+      }
+    }
+
+    const newOpt = document.createElement('option');
+    newOpt.value = '__new_folder__';
+    newOpt.textContent = '+ Tạo đầu mục mới...';
+    els.selectParent.appendChild(newOpt);
+
     els.selectParent.value = selectedParentId ? String(selectedParentId) : '';
+    els.inputNewFolderName.value = '';
+    els.inputNewFolderName.classList.add('hidden');
   }
 
   function addLinkRow(container, placeholderLabel, placeholderUrl, initial = {}) {
@@ -825,10 +904,8 @@
 
     state.editTargetId = editNode ? editNode.id : null;
     els.editorHeading.textContent = editNode
-      ? `Chỉnh sửa: ${editNode.title}`
-      : defaultParentId
-        ? 'Thêm đầu mục con (Subtag)'
-        : 'Tạo bài thực nghiệm mới';
+      ? `Chỉnh sửa bài: ${editNode.title}`
+      : 'Thêm bài thực nghiệm mới';
 
     els.inputTitle.value = editNode ? editNode.title : '';
     els.inputPurpose.value = editNode ? editNode.purpose || '' : '';
@@ -836,13 +913,7 @@
     els.inputContent.value = editNode ? editNode.content || '' : '';
 
     const parentId = editNode ? editNode.parent_id : defaultParentId;
-    const defaultCategory = editNode
-      ? editNode.category || ''
-      : defaultParentId
-        ? state.nodesById.get(defaultParentId)?.category || ''
-        : '';
-    populateCategorySelect(defaultCategory);
-    populateParentSelect(parentId, editNode ? editNode.id : null);
+    populateArticleParentSelect(parentId);
 
     els.videoRowsContainer.innerHTML = '';
     const videos = editNode?.videos?.length ? editNode.videos : [{}];
@@ -883,12 +954,6 @@
   }
 
   async function saveEditor() {
-    if (els.selectCategory.value === '__new__' && !els.inputNewCategory.value.trim()) {
-      showToast('Vui lòng nhập tên tiêu đề mục mới hoặc chọn mục khác.', 'error');
-      els.inputNewCategory.focus();
-      return;
-    }
-
     const title = els.inputTitle.value.trim();
     if (!title) {
       showToast('Vui lòng nhập tên bài thực nghiệm.', 'error');
@@ -897,20 +962,39 @@
     }
 
     const parentVal = els.selectParent.value;
-    const payload = {
-      category: getSelectedCategory(),
-      title,
-      parent_id: parentVal ? Number(parentVal) : null,
-      purpose: els.inputPurpose.value.trim(),
-      sort_order: Number(els.inputSortOrder.value || 0),
-      content: els.inputContent.value,
-      videos: collectLinkRows(els.videoRowsContainer),
-      reports: collectLinkRows(els.reportRowsContainer),
-      papers: collectLinkRows(els.paperRowsContainer),
-    };
+    if (parentVal === '__new_folder__' && !els.inputNewFolderName.value.trim()) {
+      showToast('Vui lòng nhập tên đầu mục mới hoặc chọn đầu mục khác.', 'error');
+      els.inputNewFolderName.focus();
+      return;
+    }
 
     els.btnSaveNode.disabled = true;
     try {
+      let resolvedParentId = parentVal && parentVal !== '__new_folder__' ? Number(parentVal) : null;
+      if (parentVal === '__new_folder__') {
+        const folderRes = await apiFetch('/api/nodes', {
+          method: 'POST',
+          body: JSON.stringify({
+            node_type: 'folder',
+            title: els.inputNewFolderName.value.trim(),
+            parent_id: null,
+          }),
+        });
+        resolvedParentId = folderRes.node.id;
+      }
+
+      const payload = {
+        node_type: 'article',
+        title,
+        parent_id: resolvedParentId,
+        purpose: els.inputPurpose.value.trim(),
+        sort_order: Number(els.inputSortOrder.value || 0),
+        content: els.inputContent.value,
+        videos: collectLinkRows(els.videoRowsContainer),
+        reports: collectLinkRows(els.reportRowsContainer),
+        papers: collectLinkRows(els.paperRowsContainer),
+      };
+
       let data;
       if (state.editTargetId) {
         data = await apiFetch(`/api/nodes/${state.editTargetId}`, {
@@ -929,12 +1013,89 @@
       await loadTree();
       if (data.node) {
         window.location.hash = `#/node/${data.node.id}`;
-        renderReader(data.node);
+        displayNodeDetail(data.node);
       }
     } catch (err) {
       showToast(err.message || 'Lưu bài viết thất bại.', 'error');
     } finally {
       els.btnSaveNode.disabled = false;
+    }
+  }
+
+  // Folder Modal
+  function openFolderModal({ editFolder = null, defaultParentId = null }) {
+    if (!state.isAdmin) {
+      openLoginModal();
+      return;
+    }
+    state.folderModalTargetId = editFolder ? editFolder.id : null;
+    els.folderModalError.classList.add('hidden');
+    els.folderModalTitle.textContent = editFolder
+      ? `Sửa đầu mục: ${editFolder.title}`
+      : defaultParentId
+        ? 'Thêm đầu mục con'
+        : 'Thêm đầu mục mới';
+    els.folderModalTitleInput.value = editFolder ? editFolder.title : '';
+    els.folderModalPurposeInput.value = editFolder ? editFolder.purpose || '' : '';
+    els.folderModalSortInput.value = editFolder ? String(editFolder.sort_order ?? 0) : '0';
+    populateFolderParentSelect(
+      editFolder ? editFolder.parent_id : defaultParentId,
+      editFolder ? editFolder.id : null
+    );
+    els.folderModal.classList.remove('hidden');
+    setTimeout(() => els.folderModalTitleInput.focus(), 30);
+  }
+
+  function closeFolderModal() {
+    els.folderModal.classList.add('hidden');
+  }
+
+  async function handleFolderSubmit(e) {
+    e.preventDefault();
+    els.folderModalError.classList.add('hidden');
+    const title = els.folderModalTitleInput.value.trim();
+    if (!title) {
+      els.folderModalError.textContent = 'Vui lòng nhập tên đầu mục.';
+      els.folderModalError.classList.remove('hidden');
+      return;
+    }
+
+    const parentVal = els.folderModalParentSelect.value;
+    const payload = {
+      node_type: 'folder',
+      title,
+      parent_id: parentVal ? Number(parentVal) : null,
+      purpose: els.folderModalPurposeInput.value.trim(),
+      sort_order: Number(els.folderModalSortInput.value || 0),
+    };
+
+    els.btnSaveFolderModal.disabled = true;
+    try {
+      let data;
+      if (state.folderModalTargetId) {
+        data = await apiFetch(`/api/nodes/${state.folderModalTargetId}`, {
+          method: 'PUT',
+          body: JSON.stringify(payload),
+        });
+        showToast('Đã cập nhật đầu mục.', 'success');
+      } else {
+        data = await apiFetch('/api/nodes', {
+          method: 'POST',
+          body: JSON.stringify(payload),
+        });
+        showToast('Đã tạo đầu mục mới.', 'success');
+      }
+      closeFolderModal();
+      await loadTree();
+      if (data.node) {
+        window.location.hash = `#/node/${data.node.id}`;
+        displayNodeDetail(data.node);
+      }
+    } catch (err) {
+      els.folderModalError.textContent = err.message || 'Không thể lưu đầu mục.';
+      els.folderModalError.classList.remove('hidden');
+    } finally {
+      els.btnSaveFolderModal.disabled = false;
     }
   }
 
@@ -1026,7 +1187,7 @@
     renderTree();
     if (state.mode === 'edit') {
       if (state.selectedNode) {
-        renderReader(state.selectedNode);
+        displayNodeDetail(state.selectedNode);
       } else {
         setMode('welcome');
       }
@@ -1038,10 +1199,11 @@
   function openDeleteModal() {
     if (!state.selectedNode) return;
     const childCount = (state.childrenMap.get(state.selectedNode.id) || []).length;
+    const kindLabel = state.selectedNode.node_type === 'folder' ? 'đầu mục' : 'bài thực nghiệm';
     els.deleteModalMessage.textContent =
       childCount > 0
-        ? `Bạn có chắc muốn xóa "${state.selectedNode.title}"? Toàn bộ ${childCount} mục con (và các nhánh bên dưới) cũng sẽ bị xóa vĩnh viễn.`
-        : `Bạn có chắc muốn xóa bài thực nghiệm "${state.selectedNode.title}"? Hành động này không thể hoàn tác.`;
+        ? `Bạn có chắc muốn xóa ${kindLabel} "${state.selectedNode.title}"? Toàn bộ ${childCount} mục con bên trong cũng sẽ bị xóa vĩnh viễn.`
+        : `Bạn có chắc muốn xóa ${kindLabel} "${state.selectedNode.title}"? Hành động này không thể hoàn tác.`;
     els.deleteModal.classList.remove('hidden');
   }
 
@@ -1109,21 +1271,50 @@
     els.loginForm.addEventListener('submit', handleLoginSubmit);
     els.btnLogout.addEventListener('click', handleLogout);
 
-    els.btnNewRoot.addEventListener('click', () => {
+    els.btnNewFolder.addEventListener('click', () => {
       closeMobileSidebar();
-      openEditor({ editNode: null, defaultParentId: null });
+      openFolderModal({ editFolder: null, defaultParentId: null });
+    });
+    els.btnNewArticle.addEventListener('click', () => {
+      closeMobileSidebar();
+      const defaultFolderId =
+        state.selectedNode && state.selectedNode.node_type === 'folder'
+          ? state.selectedNode.id
+          : state.selectedNode?.parent_id || null;
+      openEditor({ editNode: null, defaultParentId: defaultFolderId });
     });
     els.btnWelcomeNew.addEventListener('click', () =>
+      openFolderModal({ editFolder: null, defaultParentId: null })
+    );
+    els.btnWelcomeArticle.addEventListener('click', () =>
       openEditor({ editNode: null, defaultParentId: null })
     );
+
+    els.btnFolderAddArticle.addEventListener('click', () => {
+      if (state.selectedNode) {
+        openEditor({ editNode: null, defaultParentId: state.selectedNode.id });
+      }
+    });
+    els.btnFolderAddSubfolder.addEventListener('click', () => {
+      if (state.selectedNode) {
+        openFolderModal({ editFolder: null, defaultParentId: state.selectedNode.id });
+      }
+    });
+    els.btnFolderEdit.addEventListener('click', () => {
+      if (state.selectedNode) {
+        openFolderModal({ editFolder: state.selectedNode });
+      }
+    });
+    els.btnFolderDelete.addEventListener('click', openDeleteModal);
 
     els.btnEditNode.addEventListener('click', () => {
       if (state.selectedNode) openEditor({ editNode: state.selectedNode });
     });
-    els.btnAddChildNode.addEventListener('click', () => {
-      if (state.selectedNode) openEditor({ editNode: null, defaultParentId: state.selectedNode.id });
-    });
     els.btnDeleteNode.addEventListener('click', openDeleteModal);
+
+    els.btnCloseFolderModal.addEventListener('click', closeFolderModal);
+    els.btnCancelFolderModal.addEventListener('click', closeFolderModal);
+    els.folderForm.addEventListener('submit', handleFolderSubmit);
 
     els.btnCloseDelete.addEventListener('click', closeDeleteModal);
     els.btnCancelDelete.addEventListener('click', closeDeleteModal);
@@ -1131,20 +1322,20 @@
 
     els.btnCancelEdit.addEventListener('click', () => {
       if (state.selectedNode && state.nodesById.has(state.selectedNode.id)) {
-        renderReader(state.selectedNode);
+        displayNodeDetail(state.selectedNode);
       } else {
         setMode('welcome');
       }
     });
     els.btnSaveNode.addEventListener('click', saveEditor);
 
-    els.selectCategory.addEventListener('change', () => {
-      if (els.selectCategory.value === '__new__') {
-        els.inputNewCategory.classList.remove('hidden');
-        els.inputNewCategory.focus();
+    els.selectParent.addEventListener('change', () => {
+      if (els.selectParent.value === '__new_folder__') {
+        els.inputNewFolderName.classList.remove('hidden');
+        els.inputNewFolderName.focus();
       } else {
-        els.inputNewCategory.value = '';
-        els.inputNewCategory.classList.add('hidden');
+        els.inputNewFolderName.value = '';
+        els.inputNewFolderName.classList.add('hidden');
       }
     });
 
@@ -1208,7 +1399,7 @@
     window.addEventListener('hashchange', () => {
       const id = parseHashNodeId();
       if (id) {
-        if (state.selectedId !== id || state.mode !== 'read') {
+        if (state.selectedId !== id || (state.mode !== 'read' && state.mode !== 'folder')) {
           openNode(id, false);
         }
       } else {

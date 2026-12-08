@@ -53,9 +53,10 @@
             <h2>Mục lục thực nghiệm</h2>
             <span id="nodeCountBadge" class="pill-count">0</span>
           </div>
-          <button id="btnNewRoot" class="btn btn-primary btn-block hidden" type="button">
-            + Bài thực nghiệm mới
-          </button>
+          <div id="sidebarAdminActions" class="sidebar-admin-actions hidden">
+            <button id="btnNewFolder" class="btn btn-outline btn-sm" type="button">+ Thêm đầu mục</button>
+            <button id="btnNewArticle" class="btn btn-primary btn-sm" type="button">+ Thêm bài viết</button>
+          </div>
         </div>
         <nav id="treeContainer" class="tree-container" aria-label="Mục lục bài thực nghiệm"></nav>
       </aside>
@@ -70,11 +71,60 @@
             Nơi tổng hợp video thực nghiệm (Google Drive), mục đích thử nghiệm, bài báo tham khảo
             và báo cáo chi tiết hỗ trợ công thức toán học LaTeX.
           </p>
-          <div id="welcomeActions" class="welcome-actions">
-            <button id="btnWelcomeNew" class="btn btn-primary hidden" type="button">
-              + Tạo bài thực nghiệm đầu tiên
+          <div id="welcomeActions" class="welcome-actions hidden">
+            <button id="btnWelcomeNew" class="btn btn-outline" type="button">
+              + Tạo đầu mục mới
+            </button>
+            <button id="btnWelcomeArticle" class="btn btn-primary" type="button">
+              + Thêm bài thực nghiệm
             </button>
           </div>
+        </section>
+
+        <!-- Folder View -->
+        <section id="folderView" class="reader-view hidden">
+          <nav id="folderBreadcrumbNav" class="breadcrumb" aria-label="Đường dẫn đầu mục"></nav>
+
+          <header class="article-header card">
+            <div class="article-meta-top">
+              <span class="article-category">📁 Đầu mục</span>
+              <span id="folderViewUpdated" class="updated-time"></span>
+            </div>
+            <div class="article-title-row">
+              <h1 id="folderViewTitle"></h1>
+              <div id="adminFolderActions" class="article-actions hidden">
+                <button id="btnFolderAddArticle" class="btn btn-primary btn-sm" type="button">+ Thêm bài viết</button>
+                <button id="btnFolderAddSubfolder" class="btn btn-outline btn-sm" type="button">+ Thêm đầu mục con</button>
+                <button id="btnFolderEdit" class="btn btn-outline btn-sm" type="button">✏️ Sửa đầu mục</button>
+                <button id="btnFolderDelete" class="btn btn-danger btn-sm" type="button">🗑️ Xóa</button>
+              </div>
+            </div>
+          </header>
+
+          <section id="folderDescSection" class="callout-purpose hidden">
+            <div class="callout-label">Mô tả đầu mục</div>
+            <p id="folderViewPurpose"></p>
+          </section>
+
+          <section id="folderSubfoldersSection" class="card section-block hidden">
+            <div class="section-heading">
+              <h2>📁 Các đầu mục con</h2>
+              <span id="folderSubfoldersCount" class="pill-count">0</span>
+            </div>
+            <div id="folderSubfoldersList" class="folder-items-list"></div>
+          </section>
+
+          <section id="folderArticlesSection" class="card section-block hidden">
+            <div class="section-heading">
+              <h2>📝 Các bài thực nghiệm</h2>
+              <span id="folderArticlesCount" class="pill-count">0</span>
+            </div>
+            <div id="folderArticlesList" class="folder-items-list"></div>
+          </section>
+
+          <section id="folderEmptyMsg" class="card section-block hidden">
+            <p class="empty-muted">Đầu mục này chưa có bài thực nghiệm hoặc đầu mục con nào.</p>
+          </section>
         </section>
 
         <!-- Reader View -->
@@ -90,7 +140,6 @@
               <h1 id="articleTitle"></h1>
               <div id="adminArticleActions" class="article-actions hidden">
                 <button id="btnEditNode" class="btn btn-outline btn-sm" type="button">✏️ Chỉnh sửa</button>
-                <button id="btnAddChildNode" class="btn btn-primary btn-sm" type="button">+ Thêm subtag con</button>
                 <button id="btnDeleteNode" class="btn btn-danger btn-sm" type="button">🗑️ Xóa</button>
               </div>
             </div>
@@ -136,15 +185,6 @@
             </div>
             <div id="articleBody" class="markdown-body"></div>
           </section>
-
-          <!-- Direct Subtags -->
-          <section id="childrenSection" class="card section-block hidden">
-            <div class="section-heading">
-              <h2>🗂️ Các đầu mục con (Subtag)</h2>
-              <span id="childrenCount" class="pill-count">0</span>
-            </div>
-            <div id="childrenGrid" class="children-grid"></div>
-          </section>
         </article>
 
         <!-- Editor View (Admin Only) -->
@@ -160,25 +200,20 @@
           <form id="nodeForm" class="editor-form" onsubmit="return false;">
             <div class="form-grid-2">
               <div class="form-group">
-                <label for="selectCategory">Tiêu đề mục</label>
-                <select id="selectCategory"></select>
-                <input
-                  id="inputNewCategory"
-                  type="text"
-                  class="hidden"
-                  placeholder="Nhập tiêu đề mục mới (VD: Thử nghiệm bộ điều khiển)..."
-                />
+                <label for="inputTitle">Tên bài thực nghiệm <span class="req">*</span></label>
+                <input id="inputTitle" type="text" required placeholder="VD: So sánh bộ điều khiển PID và SMC" />
               </div>
 
               <div class="form-group">
-                <label for="selectParent">Thuộc thư mục</label>
+                <label for="selectParent">Thuộc đầu mục</label>
                 <select id="selectParent"></select>
+                <input
+                  id="inputNewFolderName"
+                  type="text"
+                  class="hidden"
+                  placeholder="Nhập tên đầu mục mới (VD: Thử nghiệm bộ điều khiển)..."
+                />
               </div>
-            </div>
-
-            <div class="form-group">
-              <label for="inputTitle">Tên bài thực nghiệm <span class="req">*</span></label>
-              <input id="inputTitle" type="text" required placeholder="VD: So sánh bộ điều khiển PID và BSMC + ISMC" />
             </div>
 
             <div class="form-grid-2">
@@ -325,6 +360,48 @@
         <div class="modal-footer">
           <button id="btnCancelLogin" class="btn btn-ghost" type="button">Hủy</button>
           <button id="btnSubmitLogin" class="btn btn-primary" type="submit">Đăng nhập</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Folder Create / Edit Modal -->
+  <div id="folderModal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="folderModalTitle">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 id="folderModalTitle">Thêm đầu mục mới</h2>
+        <button id="btnCloseFolderModal" class="icon-btn" type="button" aria-label="Đóng">✕</button>
+      </div>
+      <form id="folderForm" class="modal-body">
+        <div id="folderModalError" class="alert-error hidden"></div>
+        <div class="form-group">
+          <label for="folderModalTitleInput">Tên đầu mục <span class="req">*</span></label>
+          <input
+            id="folderModalTitleInput"
+            type="text"
+            required
+            placeholder="VD: Thử nghiệm bộ điều khiển"
+          />
+        </div>
+        <div class="form-group">
+          <label for="folderModalParentSelect">Thuộc đầu mục cha</label>
+          <select id="folderModalParentSelect"></select>
+        </div>
+        <div class="form-group">
+          <label for="folderModalPurposeInput">Mô tả ngắn</label>
+          <textarea
+            id="folderModalPurposeInput"
+            rows="2"
+            placeholder="Mô tả khái quát nhóm thực nghiệm này..."
+          ></textarea>
+        </div>
+        <div class="form-group">
+          <label for="folderModalSortInput">Thứ tự sắp xếp</label>
+          <input id="folderModalSortInput" type="number" value="0" step="1" />
+        </div>
+        <div class="modal-footer">
+          <button id="btnCancelFolderModal" class="btn btn-ghost" type="button">Hủy</button>
+          <button id="btnSaveFolderModal" class="btn btn-primary" type="submit">Lưu đầu mục</button>
         </div>
       </form>
     </div>

@@ -55,6 +55,8 @@ def init_db() -> None:
         cols = [r[1] for r in conn.execute("PRAGMA table_info(nodes)").fetchall()]
         if "category" not in cols:
             conn.execute("ALTER TABLE nodes ADD COLUMN category TEXT NOT NULL DEFAULT ''")
+        if "node_type" not in cols:
+            conn.execute("ALTER TABLE nodes ADD COLUMN node_type TEXT NOT NULL DEFAULT 'article'")
         conn.commit()
     finally:
         conn.close()
@@ -185,14 +187,16 @@ def get_all_nodes_map(conn: sqlite3.Connection):
     rows = [
         dict(r)
         for r in conn.execute(
-            "SELECT id, parent_id, category, title, purpose, sort_order, created_at, updated_at "
+            "SELECT id, parent_id, node_type, category, title, purpose, sort_order, created_at, updated_at "
             "FROM nodes ORDER BY sort_order ASC, id ASC"
         ).fetchall()
     ]
     by_id: dict[int, dict] = {}
     children_map: dict[int | None, list[int]] = {}
     for row in rows:
-        by_id[row["id"]] = dict(row)
+        item = dict(row)
+        item["node_type"] = "folder" if item.get("node_type") == "folder" else "article"
+        by_id[row["id"]] = item
         p_key = row["parent_id"]
         children_map.setdefault(p_key, []).append(row["id"])
 
@@ -220,11 +224,15 @@ def get_all_nodes_map(conn: sqlite3.Connection):
     return rows, by_id, children_map
 
 
-def compute_subtree_height(nid: int, children_map: dict) -> int:
-    children = children_map.get(nid, [])
-    if not children:
-        return 1
-    return 1 + max(compute_subtree_height(cid, children_map) for cid in children)
+def compute_folder_subtree_height(nid: int, children_map: dict, by_id: dict) -> int:
+    max_h = 0
+    for cid in children_map.get(nid, []):
+        c = by_id.get(cid)
+        if c and c.get("node_type") == "folder":
+            h = compute_folder_subtree_height(cid, children_map, by_id)
+            if h > max_h:
+                max_h = h
+    return 1 + max_h
 
 
 def is_descendant(target_id: int, ancestor_id: int, children_map: dict) -> bool:
@@ -269,6 +277,7 @@ def get_tree(conn: sqlite3.Connection) -> list[dict]:
             {
                 "id": row["id"],
                 "parent_id": row["parent_id"],
+                "node_type": meta["node_type"],
                 "category": row.get("category") or "",
                 "title": row["title"],
                 "purpose": row["purpose"],
@@ -285,13 +294,14 @@ def get_tree(conn: sqlite3.Connection) -> list[dict]:
 
 def get_node_detail(conn: sqlite3.Connection, nid: int) -> dict | None:
     row = conn.execute(
-        "SELECT id, parent_id, category, title, purpose, content, sort_order, created_at, updated_at "
+        "SELECT id, parent_id, node_type, category, title, purpose, content, sort_order, created_at, updated_at "
         "FROM nodes WHERE id = ?",
         (nid,),
     ).fetchone()
     if not row:
         return None
     node = dict(row)
+    node["node_type"] = "folder" if node.get("node_type") == "folder" else "article"
 
     _, by_id, children_map = get_all_nodes_map(conn)
     breadcrumb = []
@@ -299,7 +309,14 @@ def get_node_detail(conn: sqlite3.Connection, nid: int) -> dict | None:
     guard = set()
     while cursor and cursor["id"] not in guard:
         guard.add(cursor["id"])
-        breadcrumb.insert(0, {"id": cursor["id"], "title": cursor["title"]})
+        breadcrumb.insert(
+            0,
+            {
+                "id": cursor["id"],
+                "title": cursor["title"],
+                "node_type": cursor["node_type"],
+            },
+        )
         pid = cursor["parent_id"]
         cursor = by_id.get(pid) if pid is not None else None
 
@@ -328,18 +345,49 @@ def get_node_detail(conn: sqlite3.Connection, nid: int) -> dict | None:
         for rr in report_rows
     ]
 
+    child_ids = children_map.get(nid, [])
+    child_link_counts: dict[int, dict[str, int]] = {}
+    child_report_counts: dict[int, int] = {}
+    if child_ids:
+        ph = ", ".join("?" for _ in child_ids)
+        for cr in conn.execute(
+            f"""
+            SELECT node_id,
+                   SUM(CASE WHEN kind = 'drive_video' THEN 1 ELSE 0 END) AS video_count,
+                   SUM(CASE WHEN kind = 'paper' THEN 1 ELSE 0 END) AS paper_count
+            FROM node_links
+            WHERE node_id IN ({ph})
+            GROUP BY node_id
+            """,
+            child_ids,
+        ).fetchall():
+            child_link_counts[cr["node_id"]] = {
+                "video_count": int(cr["video_count"] or 0),
+                "paper_count": int(cr["paper_count"] or 0),
+            }
+        for rr in conn.execute(
+            f"SELECT node_id, COUNT(*) AS report_count FROM node_reports WHERE node_id IN ({ph}) GROUP BY node_id",
+            child_ids,
+        ).fetchall():
+            child_report_counts[rr["node_id"]] = int(rr["report_count"] or 0)
+
     children = []
-    for cid in children_map.get(nid, []):
+    for cid in child_ids:
         c = by_id[cid]
+        lc = child_link_counts.get(cid, {"video_count": 0, "paper_count": 0})
         children.append(
             {
                 "id": c["id"],
                 "parent_id": c["parent_id"],
+                "node_type": c["node_type"],
                 "category": c.get("category") or "",
                 "title": c["title"],
                 "purpose": c["purpose"],
                 "sort_order": c["sort_order"],
                 "depth": c["depth"],
+                "video_count": lc["video_count"],
+                "report_count": child_report_counts.get(cid, 0),
+                "paper_count": lc["paper_count"],
             }
         )
 
@@ -375,30 +423,51 @@ def parse_sort_order(raw) -> int:
         return 0
 
 
+def parse_node_type(raw, fallback: str = "article") -> str:
+    if raw is None or raw == "":
+        return fallback
+    if raw not in ("folder", "article"):
+        raise ApiError("node_type không hợp lệ (chỉ nhận folder hoặc article).", 400)
+    return raw
+
+
 def create_node(conn: sqlite3.Connection, body: dict) -> dict:
+    node_type = parse_node_type(body.get("node_type"), "article")
     title = body.get("title").strip() if isinstance(body.get("title"), str) else ""
     if not title:
-        raise ApiError("Tên bài thực nghiệm không được để trống.", 400)
+        raise ApiError(
+            "Tên đầu mục không được để trống."
+            if node_type == "folder"
+            else "Tên bài thực nghiệm không được để trống.",
+            400,
+        )
 
     parent_id = parse_parent_id(body.get("parent_id"))
     category = body.get("category").strip()[:200] if isinstance(body.get("category"), str) else ""
     purpose = body.get("purpose").strip() if isinstance(body.get("purpose"), str) else ""
-    content = body.get("content") if isinstance(body.get("content"), str) else ""
+    content = "" if node_type == "folder" else (body.get("content") if isinstance(body.get("content"), str) else "")
     sort_order = parse_sort_order(body.get("sort_order"))
-    links = validate_links(body.get("videos"), body.get("papers"))
-    reports = validate_reports(body.get("reports"))
+    links = [] if node_type == "folder" else validate_links(body.get("videos"), body.get("papers"))
+    reports = [] if node_type == "folder" else validate_reports(body.get("reports"))
 
     if parent_id is not None:
         _, by_id, _ = get_all_nodes_map(conn)
         parent = by_id.get(parent_id)
         if not parent:
-            raise ApiError("Mục cha không tồn tại.", 404)
-        if parent["depth"] >= MAX_DEPTH:
-            raise ApiError("Tối đa 5 tầng subtag (đầu mục con).", 400)
+            raise ApiError("Đầu mục cha không tồn tại.", 404)
+        if parent["node_type"] != "folder":
+            raise ApiError(
+                "Đầu mục con chỉ có thể nằm trong một đầu mục khác."
+                if node_type == "folder"
+                else "Bài thực nghiệm chỉ có thể nằm trong đầu mục (thư mục) hoặc cấp cao nhất.",
+                400,
+            )
+        if node_type == "folder" and parent["depth"] >= MAX_DEPTH:
+            raise ApiError("Tối đa 5 tầng đầu mục con.", 400)
 
     cur = conn.execute(
-        "INSERT INTO nodes (parent_id, category, title, purpose, content, sort_order) VALUES (?, ?, ?, ?, ?, ?)",
-        (parent_id, category, title, purpose, content, sort_order),
+        "INSERT INTO nodes (parent_id, node_type, category, title, purpose, content, sort_order) VALUES (?, ?, ?, ?, ?, ?, ?)",
+        (parent_id, node_type, category, title, purpose, content, sort_order),
     )
     new_id = cur.lastrowid
     for l in links:
@@ -419,11 +488,21 @@ def update_node(conn: sqlite3.Connection, nid: int, body: dict) -> dict:
     _, by_id, children_map = get_all_nodes_map(conn)
     existing = by_id.get(nid)
     if not existing:
-        raise ApiError("Không tìm thấy bài thực nghiệm.", 404)
+        raise ApiError("Không tìm thấy mục cần cập nhật.", 404)
 
+    node_type = (
+        parse_node_type(body.get("node_type"), existing["node_type"])
+        if "node_type" in body
+        else existing["node_type"]
+    )
     title = body.get("title").strip() if isinstance(body.get("title"), str) else ""
     if not title:
-        raise ApiError("Tên bài thực nghiệm không được để trống.", 400)
+        raise ApiError(
+            "Tên đầu mục không được để trống."
+            if node_type == "folder"
+            else "Tên bài thực nghiệm không được để trống.",
+            400,
+        )
 
     parent_id = (
         parse_parent_id(body.get("parent_id")) if "parent_id" in body else existing["parent_id"]
@@ -434,38 +513,48 @@ def update_node(conn: sqlite3.Connection, nid: int, body: dict) -> dict:
         else (existing.get("category") or "")
     )
     purpose = body.get("purpose").strip() if isinstance(body.get("purpose"), str) else ""
-    content = body.get("content") if isinstance(body.get("content"), str) else ""
+    content = "" if node_type == "folder" else (body.get("content") if isinstance(body.get("content"), str) else "")
     sort_order = (
         parse_sort_order(body.get("sort_order"))
         if "sort_order" in body
         else existing["sort_order"]
     )
-    links = validate_links(body.get("videos"), body.get("papers"))
-    reports = validate_reports(body.get("reports"))
+    links = [] if node_type == "folder" else validate_links(body.get("videos"), body.get("papers"))
+    reports = [] if node_type == "folder" else validate_reports(body.get("reports"))
 
     if parent_id is not None:
         if parent_id == nid:
-            raise ApiError("Không thể chọn chính bài viết này làm mục cha.", 400)
+            raise ApiError("Không thể chọn chính mục này làm mục cha.", 400)
         parent = by_id.get(parent_id)
         if not parent:
-            raise ApiError("Mục cha không tồn tại.", 404)
+            raise ApiError("Đầu mục cha không tồn tại.", 404)
         if is_descendant(parent_id, nid, children_map):
             raise ApiError("Không thể chuyển mục cha vào mục con của chính nó.", 400)
-        subtree_height = compute_subtree_height(nid, children_map)
-        if parent["depth"] + subtree_height > MAX_DEPTH:
-            raise ApiError(
-                f"Không thể di chuyển vì sẽ vượt quá {MAX_DEPTH} tầng subtag (đầu mục con).",
-                400,
-            )
+        if parent["node_type"] != "folder":
+            is_legacy_unchanged = node_type == "article" and parent_id == existing["parent_id"]
+            if not is_legacy_unchanged:
+                raise ApiError(
+                    "Đầu mục con chỉ có thể nằm trong một đầu mục khác."
+                    if node_type == "folder"
+                    else "Bài thực nghiệm chỉ có thể nằm trong đầu mục (thư mục) hoặc cấp cao nhất.",
+                    400,
+                )
+        if node_type == "folder":
+            folder_height = compute_folder_subtree_height(nid, children_map, by_id)
+            if parent["depth"] + folder_height > MAX_DEPTH:
+                raise ApiError(
+                    f"Không thể di chuyển vì sẽ vượt quá {MAX_DEPTH} tầng đầu mục con.",
+                    400,
+                )
 
     conn.execute(
         """
         UPDATE nodes
-        SET parent_id = ?, category = ?, title = ?, purpose = ?, content = ?, sort_order = ?,
+        SET parent_id = ?, node_type = ?, category = ?, title = ?, purpose = ?, content = ?, sort_order = ?,
             updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')
         WHERE id = ?
         """,
-        (parent_id, category, title, purpose, content, sort_order, nid),
+        (parent_id, node_type, category, title, purpose, content, sort_order, nid),
     )
     conn.execute("DELETE FROM node_links WHERE node_id = ?", (nid,))
     conn.execute("DELETE FROM node_reports WHERE node_id = ?", (nid,))

@@ -4,6 +4,7 @@ PRAGMA foreign_keys = ON;
 CREATE TABLE IF NOT EXISTS nodes (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   parent_id INTEGER REFERENCES nodes(id) ON DELETE CASCADE,
+  node_type TEXT NOT NULL DEFAULT 'article' CHECK (node_type IN ('folder', 'article')),
   category TEXT NOT NULL DEFAULT '',
   title TEXT NOT NULL,
   purpose TEXT NOT NULL DEFAULT '',
