@@ -11,7 +11,8 @@
 ## Cấu trúc thư mục
 
 - `public/` — Giao diện tĩnh HTML, CSS, Vanilla JS (`index.html`, `styles.css`, `markdown.js`, `app.js`)
-- `functions/api/` — Backend Cloudflare Pages Functions (ESM JavaScript)
+- `worker.js` & `wrangler.jsonc` — Entrypoint & cấu hình cho **Cloudflare Workers + Static Assets** (đã gắn sẵn D1 `cao_web_report` với binding `DB`)
+- `functions/api/` — Bản tương thích Cloudflare Pages Functions (tuỳ chọn nếu deploy qua Pages)
 - `lib/` — Logic xác thực cookie HMAC-SHA256 & truy vấn Cloudflare D1
 - `schema.sql` — Cấu trúc bảng cho Cloudflare D1 và SQLite local
 - `local_server.py` — Server chạy thử trên máy bằng **Python 3 thuần** (chỉ dùng thư viện chuẩn)
@@ -33,36 +34,25 @@ Mở trình duyệt tại: `http://127.0.0.1:8000`
 
 ---
 
-## 2. Deploy miễn phí 0đ lên Cloudflare Pages + D1 (qua GitHub, không cần cài CLI)
+## 2. Deploy miễn phí 0đ lên Cloudflare Workers + D1 (qua GitHub, không cần cài CLI)
 
-### Bước 1: Tạo Database Cloudflare D1
+### Bước 1: Tạo bảng trong Database Cloudflare D1 (`cao_web_report`)
 1. Đăng nhập [Cloudflare Dashboard](https://dash.cloudflare.com/) → vào mục **Storage & Databases → D1 SQL Database**.
-2. Bấm **Create**, đặt tên database (ví dụ `web-report-db`).
-3. Vào database vừa tạo → mở tab **Console** → copy toàn bộ nội dung file `schema.sql` dán vào và bấm **Execute**.
+2. Chọn database **`cao_web_report`** (đã cấu hình sẵn trong `wrangler.jsonc`).
+3. Mở tab **Console** → copy toàn bộ nội dung file `schema.sql` dán vào và bấm **Execute**.
 
-### Bước 2: Đẩy code lên GitHub và tạo Cloudflare Pages
-1. Push toàn bộ thư mục này lên một repository GitHub (Public hoặc Private đều được).
-2. Trên Cloudflare Dashboard → vào **Workers & Pages → Create → Pages → Connect to Git**.
-3. Chọn repo vừa push, cấu hình Build như sau:
-   - **Framework preset:** `None`
-   - **Build command:** *(để trống)*
-   - **Build output directory:** `public`
-4. Bấm **Save and Deploy**.
+### Bước 2: Đẩy code lên GitHub và Deploy bằng Workers
+1. Push toàn bộ thư mục này lên repository GitHub của nhóm.
+2. Trên Cloudflare Dashboard → vào **Workers & Pages** → bấm nút xanh **`+ Create application`** → chọn **`From Git repository`**.
+3. Chọn repo GitHub vừa push *(nếu báo hết hạn kết nối GitHub, vào GitHub Settings → Applications → gỡ app Cloudflare rồi kết nối lại)*.
+4. Không cần điền lệnh build phức tạp (Cloudflare tự đọc file `wrangler.jsonc`, tự phục vụ thư mục `public/` và gắn sẵn D1 `DB`). Bấm **Deploy**.
 
-### Bước 3: Gắn D1 Database & Tài khoản Admin trong Settings
-Vào project Pages vừa tạo → tab **Settings**:
-
-1. **Bindings (Variables and Secrets / Functions):**
-   - Chọn **Add → D1 database**.
-   - **Variable name:** `DB` *(bắt buộc đúng tên `DB`)*.
-   - **D1 database:** chọn `web-report-db` vừa tạo ở Bước 1.
-
-2. **Environment variables** (áp dụng cho cả Production và Preview nếu cần):
+### Bước 3: Thêm tài khoản Admin trong Settings
+1. Vào Worker `web-report` vừa deploy → tab **Settings → Variables and Secrets** (bấm **Add**):
    - `ADMIN_USER`: tên đăng nhập Admin bạn muốn (VD: `caolab_admin`).
-   - `ADMIN_PASS`: mật khẩu Admin (nên chọn **Encrypt / Secret**).
-   - `SESSION_SECRET`: chuỗi bí mật ngẫu nhiên bất kỳ dùng để ký cookie đăng nhập (nên chọn **Encrypt / Secret**).
-
-3. Vào tab **Deployments** → bấm **Retry deployment** (hoặc push 1 commit mới) để cấu hình Settings có hiệu lực.
+   - `ADMIN_PASS`: mật khẩu Admin (chọn **Secret / Encrypt**).
+   - `SESSION_SECRET`: *(tùy chọn)* chuỗi bí mật ngẫu nhiên bất kỳ dùng để ký cookie đăng nhập (chọn **Secret / Encrypt**).
+2. Lưu lại (file `wrangler.jsonc` đã bật `"keep_vars": true` nên các biến bạn nhập trên Dashboard sẽ không bị xóa khi push code mới lên GitHub).
 
 ---
 
